@@ -1,0 +1,2940 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fundraising Conversation Simulator</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f5f0;--bg2:#ffffff;--panel:#ffffff;
+  --primary:#2e7d52;--primary-light:#3a9d6a;
+  --accent:#6c5ce7;--accent-hover:#7c6df7;
+  --gold:#f0a500;--gold-dim:#c48800;
+  --text:#2d3436;--text-dim:#636e72;--text-dark:#2d3436;
+  --success:#00b894;--warning:#fdcb6e;--danger:#e17055;
+  --radius:4px;--radius-sm:3px;
+  --shadow:0 2px 8px rgba(0,0,0,0.08);
+  --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+}
+html{font-size:16px;scroll-behavior:smooth}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6}
+a{color:var(--primary)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+/* ===== MAIN MENU ===== */
+#screen-menu{align-items:center;justify-content:center;padding:2.5rem 1rem;background:var(--bg)}
+.menu-header{text-align:center;margin-bottom:2.5rem}
+.menu-header h1{font-size:2.2rem;color:var(--text);margin-bottom:0.3rem;font-weight:700}
+.menu-tagline{font-size:0.95rem;color:var(--primary);font-weight:600;margin-bottom:0.8rem;display:block}
+.menu-icon{font-size:3rem;margin-bottom:1rem;display:block}
+.menu-subtitle{color:var(--text-dim);font-size:1rem;max-width:540px;margin:0 auto;line-height:1.6}
+.scenario-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem;max-width:960px;width:100%}
+.scenario-card{background:var(--panel);border:1px solid #e0e0e0;border-radius:var(--radius);padding:1.8rem;transition:transform 0.2s,box-shadow 0.2s;display:flex;flex-direction:column;box-shadow:var(--shadow)}
+.scenario-card:hover{transform:translateY(-3px);box-shadow:0 4px 16px rgba(0,0,0,0.12)}
+.scenario-icon{font-size:2.5rem;margin-bottom:0.8rem}
+.scenario-card h2{font-size:1.2rem;margin-bottom:0.5rem;color:var(--text)}
+.scenario-summary{color:var(--text-dim);font-size:0.9rem;margin-bottom:1.2rem;flex-grow:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:0.7rem 1.5rem;border:none;border-radius:var(--radius-sm);font-size:0.95rem;font-weight:600;cursor:pointer;transition:background 0.2s,transform 0.1s;font-family:var(--font);min-height:44px;min-width:44px}
+.btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-primary:hover{background:var(--primary-light)}
+.btn-secondary{background:#e8f5e9;color:var(--primary)}
+.btn-secondary:hover{background:#c8e6c9}
+.btn-ghost{background:transparent;color:var(--text-dim);border:1px solid #d0d0d0}
+.btn-ghost:hover{background:rgba(0,0,0,0.03)}
+
+/* ===== CONVERSATION SCREEN ===== */
+#screen-conversation{height:100vh;overflow:hidden}
+.conv-topbar{display:flex;align-items:center;justify-content:space-between;padding:0.7rem 1.2rem;background:var(--bg2);border-bottom:1px solid #e0e0e0;flex-shrink:0}
+.conv-topbar h2{font-size:1rem;font-weight:600;color:var(--text)}
+.progress-bar{width:120px;height:6px;background:#e0e0e0;border-radius:3px;overflow:hidden;margin-left:1rem}
+.progress-fill{height:100%;background:var(--primary-light);transition:width 0.4s;border-radius:3px}
+.conv-topbar-left{display:flex;align-items:center;gap:0.8rem}
+.conv-topbar-right{display:flex;align-items:center;gap:0.5rem}
+.conv-main{display:grid;grid-template-columns:1fr 300px;flex:1;overflow:hidden}
+.conv-dialogue{display:flex;flex-direction:column;overflow:hidden;background:var(--bg)}
+.dialogue-log{flex:1;overflow-y:auto;padding:1.2rem;scroll-behavior:smooth}
+.dialogue-msg{display:flex;gap:0.8rem;margin-bottom:1rem;animation:fadeIn 0.3s ease}
+.dialogue-msg.player{flex-direction:row-reverse}
+.msg-avatar{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;border:2px solid transparent}
+.msg-avatar.npc{background:#c8e6c9;border-color:var(--primary-light)}
+.msg-avatar.player{background:#d1c4e9;border-color:var(--accent)}
+.msg-bubble{max-width:75%;padding:0.8rem 1rem;border-radius:var(--radius);line-height:1.5;font-size:0.95rem}
+.dialogue-msg.npc .msg-bubble{background:#e8f5e9;border:1px solid #c8e6c9;color:var(--text)}
+.dialogue-msg.player .msg-bubble{background:#ede7f6;border:1px solid #d1c4e9;color:var(--text)}
+.msg-name{font-size:0.75rem;font-weight:600;color:var(--text-dim);margin-bottom:0.2rem;display:block}
+.typing-indicator{display:flex;gap:4px;padding:0.8rem 1rem}
+.typing-dot{width:8px;height:8px;background:var(--text-dim);border-radius:50%;animation:typingBounce 1.2s infinite}
+.typing-dot:nth-child(2){animation-delay:0.2s}
+.typing-dot:nth-child(3){animation-delay:0.4s}
+.response-area{padding:1rem 1.2rem;border-top:1px solid #e0e0e0;background:var(--bg2);flex-shrink:0}
+.response-options{display:flex;flex-direction:column;gap:0.5rem}
+.response-btn{display:flex;align-items:flex-start;gap:0.7rem;width:100%;padding:0.8rem 1rem;background:var(--panel);border:1px solid #d0d0d0;border-radius:var(--radius-sm);color:var(--text);font-size:0.9rem;text-align:left;cursor:pointer;transition:border-color 0.2s,background 0.2s;font-family:var(--font);line-height:1.4;min-height:44px}
+.response-btn:hover{border-color:var(--primary-light);background:#e8f5e9}
+.response-btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.response-letter{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--primary);color:#fff;font-weight:700;font-size:0.8rem;flex-shrink:0;margin-top:1px}
+.response-text{flex:1}
+.response-btn.disabled{opacity:0.5;pointer-events:none}
+
+/* ===== SIDEBAR ===== */
+.conv-sidebar{background:var(--bg2);border-left:1px solid #e0e0e0;display:flex;flex-direction:column;overflow-y:auto;padding:1.2rem}
+.sidebar-section{margin-bottom:1.5rem}
+.sidebar-section h3{font-size:0.8rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-dim);margin-bottom:0.8rem}
+.npc-card{display:flex;align-items:center;gap:0.8rem;padding:0.8rem;background:#f8f9fa;border:1px solid #e0e0e0;border-radius:var(--radius-sm);margin-bottom:0.5rem}
+.npc-portrait{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.8rem;border:2px solid var(--primary-light);background:#c8e6c9;flex-shrink:0}
+.npc-info h4{font-size:0.95rem;margin-bottom:0.1rem;color:var(--text)}
+.npc-info p{font-size:0.8rem;color:var(--text-dim)}
+.npc-mood{font-size:0.8rem;color:var(--text-dim);margin-top:0.3rem;padding:0.3rem 0.6rem;background:#f0f0f0;border-radius:var(--radius-sm);display:inline-block}
+.coaching-tip{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:var(--radius-sm);padding:0.8rem;font-size:0.85rem;line-height:1.5;color:var(--text)}
+.coaching-tip::before{content:'💡';margin-right:0.4rem}
+.checklist{list-style:none}
+.checklist li{display:flex;align-items:center;gap:0.5rem;padding:0.4rem 0;font-size:0.85rem;color:var(--text-dim)}
+.checklist li.completed{color:var(--primary)}
+.check-icon{width:20px;height:20px;border-radius:4px;border:2px solid #d0d0d0;display:flex;align-items:center;justify-content:center;font-size:0.7rem;flex-shrink:0;transition:all 0.3s}
+.checklist li.completed .check-icon{background:var(--primary);border-color:var(--primary);color:#fff}
+
+/* ===== RESULTS SCREEN ===== */
+#screen-results{align-items:center;padding:2rem 1rem;background:var(--bg)}
+.results-container{max-width:600px;width:100%;margin:0 auto}
+.outcome-banner{text-align:center;padding:2rem;border-radius:var(--radius);margin-bottom:2rem}
+.outcome-banner.success{background:#e8f5e9;border:1px solid #a5d6a7}
+.outcome-banner.partial{background:#fff8e1;border:1px solid #ffe082}
+.outcome-banner.failure{background:#fce4ec;border:1px solid #ef9a9a}
+.outcome-banner h2{font-size:1.6rem;margin-bottom:0.5rem;color:var(--text)}
+.outcome-banner p{color:var(--text-dim);font-size:1rem}
+.stars-display{font-size:2.5rem;text-align:center;margin-bottom:2rem;letter-spacing:0.3rem}
+.stats-grid{display:grid;gap:1rem;margin-bottom:2rem}
+.stat-row{display:flex;align-items:center;gap:1rem}
+.stat-label{width:100px;font-size:0.85rem;font-weight:600;text-align:right;color:var(--text)}
+.stat-track{flex:1;height:12px;background:#e0e0e0;border-radius:6px;overflow:hidden}
+.stat-fill{height:100%;border-radius:6px;transition:width 1s ease;min-width:0}
+.stat-fill.rapport{background:var(--primary-light)}
+.stat-fill.inspiration{background:var(--accent)}
+.stat-fill.confidence{background:var(--gold)}
+.stat-fill.trust{background:var(--success)}
+.stat-value{width:35px;font-size:0.85rem;font-weight:600;color:var(--text)}
+.results-section{background:var(--panel);border:1px solid #e0e0e0;border-radius:var(--radius);padding:1.2rem;margin-bottom:1.2rem;box-shadow:var(--shadow)}
+.results-section h3{font-size:1rem;margin-bottom:0.8rem;color:var(--text)}
+.results-section ul{list-style:none;display:flex;flex-direction:column;gap:0.4rem}
+.results-section li{font-size:0.9rem;padding-left:1.2rem;position:relative;line-height:1.5;color:var(--text)}
+.results-section li::before{content:'•';position:absolute;left:0;color:var(--primary-light)}
+.results-section.tips li::before{color:var(--gold)}
+.checklist-recap li{display:flex;align-items:center;gap:0.5rem;padding-left:0}
+.checklist-recap li::before{display:none}
+.results-actions{display:flex;gap:1rem;justify-content:center;margin-top:2rem;flex-wrap:wrap}
+
+/* ===== MODAL ===== */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;z-index:1000;animation:fadeIn 0.2s ease}
+.modal-content{background:#fff;border-radius:var(--radius);padding:2rem;max-width:540px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,0.15);max-height:85vh;overflow-y:auto}
+.modal-content h2{font-size:1.4rem;color:var(--primary);margin-bottom:1rem}
+.modal-content h3{font-size:1.2rem;color:var(--text);margin-bottom:0.8rem}
+.modal-content p{color:var(--text-dim);margin-bottom:0.8rem;line-height:1.6}
+.modal-actions{display:flex;gap:0.8rem;justify-content:flex-end;margin-top:1.5rem}
+.briefing-section{margin-bottom:1rem}
+.briefing-section h4{font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);margin-bottom:0.3rem}
+.briefing-section p{color:var(--text);font-size:0.95rem;margin-bottom:0}
+.briefing-tip{background:#e8f5e9;border:1px solid #a5d6a7;border-radius:var(--radius-sm);padding:0.8rem;font-size:0.9rem;line-height:1.5;color:var(--text);margin-top:1rem}
+.briefing-tip::before{content:'💡 '}
+
+/* ===== FOOTER ===== */
+.menu-footer{margin-top:2.5rem;text-align:center;color:var(--text-dim);font-size:0.85rem;line-height:1.8}
+.menu-footer a{color:var(--primary);text-decoration:underline}
+.menu-footer a:hover{color:var(--primary-light)}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes typingBounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:reduce){
+  *{animation-duration:0s!important;transition-duration:0s!important}
+}
+
+/* ===== RESULTS EXTRAS ===== */
+.star-rating,.stars-display{text-align:center;margin-bottom:2rem}
+.star-rating .stars,.stars-display .stars{font-size:2.5rem;letter-spacing:0.3rem}
+.stat-item{display:flex;align-items:center;gap:1rem}
+.stat-item .stat-label{width:100px;font-size:0.85rem;font-weight:600;text-align:right;color:var(--text)}
+.stat-item .stat-bar{flex:1;height:12px;background:#e0e0e0;border-radius:6px;overflow:hidden}
+.stat-item .stat-fill{height:100%;border-radius:6px;transition:width 1s ease}
+.stat-item .stat-fill[data-stat="rapport"]{background:var(--primary-light)}
+.stat-item .stat-fill[data-stat="inspiration"]{background:var(--accent)}
+.stat-item .stat-fill[data-stat="confidence"]{background:var(--gold)}
+.stat-item .stat-fill[data-stat="trust"]{background:var(--success)}
+.stat-item .stat-value{width:35px;font-size:0.85rem;font-weight:600;color:var(--text)}
+.feedback-strengths{margin-bottom:1rem}
+.feedback-strengths h4,.feedback-improvements h4{font-size:0.95rem;margin-bottom:0.5rem;color:var(--text)}
+.feedback-strengths ul,.feedback-improvements ul{list-style:none;display:flex;flex-direction:column;gap:0.3rem}
+.feedback-strengths li,.feedback-improvements li{font-size:0.9rem;padding-left:1.2rem;position:relative;line-height:1.5;color:var(--text)}
+.feedback-strengths li::before{content:'✓';position:absolute;left:0;color:var(--success)}
+.feedback-improvements li::before{content:'→';position:absolute;left:0;color:var(--gold)}
+.typing-dots{display:flex;gap:4px;padding:0.3rem 0}
+.typing-dots span{width:8px;height:8px;background:var(--text-dim);border-radius:50%;animation:typingBounce 1.2s infinite}
+.typing-dots span:nth-child(2){animation-delay:0.2s}
+.typing-dots span:nth-child(3){animation-delay:0.4s}
+
+/* ===== RESPONSIVE ===== */
+@media(max-width:768px){
+  .conv-main{grid-template-columns:1fr}
+  .conv-sidebar{border-left:none;border-top:1px solid #e0e0e0;max-height:40vh;order:2}
+  .conv-dialogue{order:1}
+  .scenario-grid{grid-template-columns:1fr}
+  .menu-header h1{font-size:1.7rem}
+  .msg-bubble{max-width:85%}
+  .modal-content{padding:1.5rem;width:95%}
+}
+</style>
+</head>
+<body>
+
+<!-- MAIN MENU -->
+<div id="screen-menu" class="screen active">
+  <div class="menu-header">
+    <span class="menu-icon" aria-hidden="true">💬</span>
+    <h1>Fundraising Conversation Simulator</h1>
+    <span class="menu-tagline">For charity sector professionals &amp; volunteers</span>
+    <p class="menu-subtitle">Practice realistic fundraising conversations in a safe, risk-free environment. Build your confidence and skills across face-to-face, major donor, and legacy scenarios.</p>
+  </div>
+  <div class="scenario-grid" id="scenario-grid"></div>
+  <footer class="menu-footer">
+    <p>Created by <a href="https://www.linkedin.com/in/stevejohnlaw/" target="_blank" rel="noopener">Steve Law</a></p>
+    <p><a href="https://buymeacoffee.com/stevelaw" target="_blank" rel="noopener">☕ Buy me a coffee</a> — Money to fund AI tools to make cool free stuff for the charity sector</p>
+  </footer>
+</div>
+
+<!-- CONVERSATION -->
+<div id="screen-conversation" class="screen">
+  <div class="conv-topbar">
+    <div class="conv-topbar-left">
+      <button class="btn btn-ghost" id="btn-back" aria-label="Back to menu">&larr; Menu</button>
+      <h2 id="conv-title"></h2>
+    </div>
+    <div class="conv-topbar-right">
+      <span id="turn-counter" style="font-size:0.85rem;color:var(--text-dim)"></span>
+      <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    </div>
+  </div>
+  <div class="conv-main">
+    <div class="conv-dialogue">
+      <div class="dialogue-log" id="dialogue-log" role="log" aria-live="polite"></div>
+      <div class="response-area" id="response-area">
+        <div class="response-options" id="response-options" role="group" aria-label="Your response options"></div>
+      </div>
+    </div>
+    <aside class="conv-sidebar" aria-label="Conversation info">
+      <div class="sidebar-section">
+        <h3>Speaking with</h3>
+        <div class="npc-card">
+          <div class="npc-portrait" id="npc-portrait"></div>
+          <div class="npc-info">
+            <h4 id="npc-name"></h4>
+            <p id="npc-role"></p>
+          </div>
+        </div>
+        <div class="npc-mood" id="npc-mood"></div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Coaching Tip</h3>
+        <div class="coaching-tip" id="coaching-tip" aria-live="polite">Choose your scenario to begin.</div>
+      </div>
+      <div class="sidebar-section">
+        <h3>Key Elements</h3>
+        <ul class="checklist" id="checklist"></ul>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="screen-results" class="screen">
+  <div class="results-container" id="results-container"></div>
+</div>
+
+<div id="sr-announcer" role="status" aria-live="polite" class="sr-only"></div>
+
+<!-- BRIEFING MODAL -->
+<div id="briefing-modal" class="modal-overlay" style="display:none">
+  <div class="modal-content">
+    <h2 id="briefing-title"></h2>
+    <div id="briefing-body"></div>
+    <button class="btn btn-primary" id="briefing-start" style="width:100%;margin-top:1rem">Begin Conversation</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirm-modal" class="modal-overlay" style="display:none">
+  <div class="modal-content" style="max-width:400px">
+    <h3>Leave Conversation?</h3>
+    <p>Your progress in this scenario will be lost.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="confirm-cancel">Continue Scenario</button>
+      <button class="btn btn-primary" id="confirm-ok">Back to Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+window.SCENARIOS = window.SCENARIOS || {};
+window.SCENARIOS.f2f = {
+  id: 'f2f',
+  title: 'Face-to-Face at an Event',
+  icon: '🤝',
+  summary: "You're at a busy charity event and a friendly passerby has stopped at your stand. Can you build a connection and sign them up as a regular supporter?",
+  npc: {
+    name: 'Sarah',
+    role: 'Passerby at charity event',
+    portrait: '👩'
+  },
+  estimatedTurns: 10,
+  checklist: [
+    { id: 'greeting', label: 'Warm greeting' },
+    { id: 'rapport', label: 'Built rapport' },
+    { id: 'earlyyes', label: 'Got early agreement' },
+    { id: 'story', label: 'Shared compelling story' },
+    { id: 'ask', label: 'Made the ask' },
+    { id: 'objection', label: 'Handled objection' },
+    { id: 'close', label: 'Closed successfully' }
+  ],
+  startNode: 'opening',
+  briefing: {
+    charity: "Penguin Rescue — a conservation charity dedicated to protecting endangered penguin colonies across the Southern Hemisphere.",
+    context: "You're staffing a Penguin Rescue stand at a busy community fundraising event. A friendly-looking passerby, Sarah, has stopped to look at your display.",
+    objective: "Build rapport with Sarah and sign her up as a regular monthly donor (£5–10/month).",
+    tip: "Start with genuine conversation, not a pitch. Get her talking and agreeing before you make the ask."
+  },
+  tips: {
+    opening: {
+      default: "Start friendly — ask about them before pitching the charity."
+    },
+    rapport: {
+      default: "You're building a connection — keep listening and asking questions!",
+      lowRapport: "Try showing genuine interest in what they're saying. People give to people."
+    },
+    story: {
+      default: "Balance emotion with facts for maximum impact.",
+      lowInspiration: "A personal story about a real penguin could really move them."
+    },
+    pre_ask: {
+      default: "You're nearly there! A small agreement first makes the final ask feel natural.",
+      lowConfidence: "Be ready to state a specific amount and what it achieves."
+    },
+    ask: {
+      default: "This is the moment — be specific, confident, and warm.",
+      lowConfidence: "Name the exact amount and connect it to tangible impact. Don't apologise for asking."
+    },
+    objection: {
+      default: "Listen first, acknowledge their concern fully, then gently reframe."
+    },
+    close: {
+      default: "Thank them warmly and tell them what happens next."
+    }
+  },
+  nodes: {
+    opening: {
+      npcText: "Oh, hello! I was just walking past and noticed the penguin photos. They're adorable! What's all this about?",
+      npcMood: 'curious',
+      phase: 'opening',
+      responses: [
+        {
+          text: "Hi there! Aren't they gorgeous? I love that you stopped. Are you a bit of a penguin fan?",
+          nextNode: 'rapport_good',
+          effects: { rapport: 12, trust: 5 },
+          checklist: ['greeting']
+        },
+        {
+          text: "Hi! We're Penguin Rescue — we protect penguins affected by oil spills and climate change. Let me tell you what we do.",
+          nextNode: 'info_dump',
+          effects: { rapport: -5, confidence: 5, inspiration: 5 },
+          checklist: ['greeting']
+        },
+        {
+          text: "We're collecting donations for penguins. Would you like to set up a monthly gift today?",
+          nextNode: 'too_fast',
+          effects: { rapport: -10, trust: -5, confidence: -5 },
+          checklist: ['greeting', 'ask']
+        }
+      ]
+    },
+    rapport_good: {
+      npcText: "Ha, I really am! I took my niece to the aquarium last month and she was completely obsessed. She'd live with the penguins if she could!",
+      npcMood: 'friendly',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "That's brilliant! How old is she? I bet she'd love to hear about some of the penguins we've rescued.",
+          nextNode: 'rapport_deep',
+          effects: { rapport: 15 },
+          checklist: ['rapport']
+        },
+        {
+          text: "That's lovely! So you'll appreciate what we're doing — we rescue penguins affected by oil spills.",
+          nextNode: 'charity_intro',
+          effects: { rapport: 5, inspiration: 5 },
+          checklist: ['rapport']
+        },
+        {
+          text: "Great. So since you like penguins, would you consider supporting our work financially?",
+          nextNode: 'premature_ask',
+          effects: { rapport: -8, trust: -5 },
+          checklist: []
+        }
+      ]
+    },
+    info_dump: {
+      npcText: "Oh right, that sounds like important work. I didn't know penguins were affected by oil spills.",
+      npcMood: 'neutral',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "They really are — but before I go on, what was it that caught your eye about our stand? Are you an animal lover?",
+          nextNode: 'recovery_rapport',
+          effects: { rapport: 10, trust: 5 },
+          checklist: []
+        },
+        {
+          text: "Yes, thousands are affected every year. Our teams rescue them, clean them, and rehabilitate them.",
+          nextNode: 'charity_intro_cold',
+          effects: { inspiration: 8, rapport: -3 },
+          checklist: []
+        },
+        {
+          text: "Yeah it's a big problem. Anyway, we're looking for people to set up monthly donations.",
+          nextNode: 'premature_ask',
+          effects: { rapport: -10, trust: -8 },
+          checklist: []
+        }
+      ]
+    },
+    too_fast: {
+      npcText: "Oh! I wasn't really planning to donate to anything today. I just thought the photos were cute...",
+      npcMood: 'hesitant',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "Ha, no pressure at all! I get excited about our penguins. But genuinely — what caught your eye? Are you an animal person?",
+          nextNode: 'recovery_rapport',
+          effects: { rapport: 10, trust: 8, confidence: 5 },
+          checklist: []
+        },
+        {
+          text: "Totally understand. Would you like to just hear a bit about what we do? No commitment at all.",
+          nextNode: 'charity_intro_cold',
+          effects: { rapport: 3, trust: 3 },
+          checklist: []
+        },
+        {
+          text: "I understand, but even a small amount like £3 a month would make a huge difference...",
+          nextNode: 'early_exit',
+          effects: { rapport: -12, trust: -10 },
+          checklist: []
+        }
+      ]
+    },
+    rapport_deep: {
+      npcText: "She's seven — completely penguin-mad! She'd probably want to adopt every single one. So you actually rescue real penguins?",
+      npcMood: 'warm',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "We do! Last year we rescued over 200 penguins from oil spills. Your niece would love Pip — he was found covered in oil as a tiny chick and now he's thriving. Do you think protecting wildlife like that matters?",
+          nextNode: 'story_emotional',
+          effects: { rapport: 8, inspiration: 10, trust: 5 },
+          checklist: ['earlyyes']
+        },
+        {
+          text: "Yes, absolutely. Penguin Rescue has been going for 15 years. We work mainly in South Africa and South America where oil spills devastate penguin colonies.",
+          nextNode: 'story_factual',
+          effects: { rapport: 3, inspiration: 5, trust: 8 },
+          checklist: []
+        },
+        {
+          text: "Yeah — and it costs a lot of money. That's why we need supporters like you.",
+          nextNode: 'premature_ask',
+          effects: { rapport: -5, trust: -5, confidence: -5 },
+          checklist: []
+        }
+      ]
+    },
+    recovery_rapport: {
+      npcText: "I am, actually! I've always loved wildlife. I used to volunteer at a wildlife centre when I was at uni.",
+      npcMood: 'friendly',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "No way, that's amazing! What kind of animals did you work with? It sounds like you really get conservation.",
+          nextNode: 'charity_intro',
+          effects: { rapport: 12, trust: 5 },
+          checklist: ['rapport']
+        },
+        {
+          text: "That's great — so you'll really appreciate what Penguin Rescue does. We work to save penguins from oil spills.",
+          nextNode: 'charity_intro',
+          effects: { rapport: 5, inspiration: 5 },
+          checklist: ['rapport']
+        }
+      ]
+    },
+    charity_intro: {
+      npcText: "So tell me more — what exactly does Penguin Rescue do?",
+      npcMood: 'engaged',
+      phase: 'story',
+      responses: [
+        {
+          text: "When there's an oil spill, penguins get coated in oil and can't swim or stay warm. Our rescue teams go in, collect them, and spend weeks carefully cleaning and rehabilitating each one. Last year we saved over 200. Would you say that's the kind of thing worth supporting?",
+          nextNode: 'story_emotional',
+          effects: { rapport: 5, inspiration: 10, trust: 8 },
+          checklist: ['story', 'earlyyes']
+        },
+        {
+          text: "We rescue penguins from oil spills, rehabilitate them, and protect their habitats. Last year we saved over 200 penguins and established two new protected nesting sites.",
+          nextNode: 'story_factual',
+          effects: { inspiration: 8, trust: 10 },
+          checklist: ['story']
+        },
+        {
+          text: "We do loads — rescue, rehab, habitat protection. It would be easier if I just signed you up and sent you our newsletter?",
+          nextNode: 'premature_ask',
+          effects: { rapport: -5, trust: -8, inspiration: 3 },
+          checklist: []
+        }
+      ]
+    },
+    charity_intro_cold: {
+      npcText: "That does sound worthwhile. How do the penguins actually end up in trouble?",
+      npcMood: 'neutral',
+      phase: 'story',
+      responses: [
+        {
+          text: "Oil spills are the biggest threat — when penguins swim through oil, it destroys their feather waterproofing. Without help, they'd die. But here's what gives me hope: when people step in, we can save them. Like Pip, a tiny chick we found barely alive — now he's healthy and back in the wild.",
+          nextNode: 'story_emotional',
+          effects: { rapport: 5, inspiration: 12, trust: 5 },
+          checklist: ['story']
+        },
+        {
+          text: "Oil spills mainly. It strips the waterproofing from their feathers. We have trained teams that go in and rescue them.",
+          nextNode: 'story_factual',
+          effects: { inspiration: 5, trust: 5 },
+          checklist: ['story']
+        }
+      ]
+    },
+    story_emotional: {
+      npcText: "Oh wow, poor little Pip! That's incredible that he survived though. It must be such rewarding work.",
+      npcMood: 'moved',
+      phase: 'story',
+      responses: [
+        {
+          text: "It really is — and honestly, it's people like you who make it possible. Every penguin we save is because someone decided to help. I can see you really care about this.",
+          nextNode: 'pre_ask_strong',
+          effects: { rapport: 8, inspiration: 10, trust: 8, confidence: 5 },
+          checklist: []
+        },
+        {
+          text: "It is. And the good news is penguin populations in our areas have grown 23% since we started. So the work genuinely makes a measurable difference.",
+          nextNode: 'pre_ask_medium',
+          effects: { inspiration: 5, trust: 10 },
+          checklist: []
+        },
+        {
+          text: "Yeah it's great. So we're always looking for new monthly supporters...",
+          nextNode: 'pre_ask_weak',
+          effects: { rapport: -5, confidence: -5 },
+          checklist: []
+        }
+      ]
+    },
+    story_factual: {
+      npcText: "Those are impressive numbers. How is it all funded?",
+      npcMood: 'engaged',
+      phase: 'story',
+      responses: [
+        {
+          text: "Mostly by regular supporters — ordinary people who give a small monthly amount. It keeps our rescue teams ready 24/7. Can I share a quick story about what that support actually means?",
+          nextNode: 'story_pivot',
+          effects: { rapport: 5, trust: 8, inspiration: 5 },
+          checklist: []
+        },
+        {
+          text: "A mix of grants and individual donors. Monthly supporters are particularly important for reliable funding.",
+          nextNode: 'pre_ask_medium',
+          effects: { trust: 8, confidence: 3 },
+          checklist: []
+        },
+        {
+          text: "Well that's actually why I'm here — we need more regular donors.",
+          nextNode: 'pre_ask_weak',
+          effects: { rapport: -5, trust: -3 },
+          checklist: []
+        }
+      ]
+    },
+    story_pivot: {
+      npcText: "Sure, go on.\n\nLast winter, we got an emergency call — an oil tanker had leaked off the coast and over 80 penguins were affected. Our team worked through the night rescuing them. One tiny chick, Pip, was barely alive. It took six weeks of round-the-clock care, but he pulled through. He's now back in the wild, thriving. That's what monthly supporters make possible.",
+      npcMood: 'engaged',
+      phase: 'story',
+      responses: [
+        {
+          text: "Can you see why this matters? Someone like you, with your love of wildlife, would really be part of something meaningful.",
+          nextNode: 'pre_ask_strong',
+          effects: { rapport: 5, inspiration: 12, trust: 5, confidence: 5 },
+          checklist: ['story']
+        },
+        {
+          text: "So that's the kind of impact we're talking about. Real, tangible results.",
+          nextNode: 'pre_ask_medium',
+          effects: { inspiration: 8, trust: 5 },
+          checklist: ['story']
+        }
+      ]
+    },
+    pre_ask_strong: {
+      npcText: "It really is wonderful. I love that you can actually see the difference it makes.",
+      npcMood: 'warm',
+      phase: 'pre_ask',
+      responses: [
+        {
+          text: "Exactly — and for just the cost of a couple of coffees a month, you could be the reason a penguin like Pip gets a second chance. If there was a simple way you could be part of this, would that interest you?",
+          nextNode: 'the_ask',
+          effects: { rapport: 5, confidence: 10, inspiration: 5 },
+          checklist: ['earlyyes']
+        },
+        {
+          text: "I'm glad you think so. Would you be open to hearing how you could support this?",
+          nextNode: 'the_ask',
+          effects: { confidence: 5 },
+          checklist: ['earlyyes']
+        },
+        {
+          text: "So yeah, do you want to sign up?",
+          nextNode: 'the_ask',
+          effects: { confidence: -8 },
+          checklist: []
+        }
+      ]
+    },
+    pre_ask_medium: {
+      npcText: "It's good to know the money actually goes somewhere useful.",
+      npcMood: 'engaged',
+      phase: 'pre_ask',
+      responses: [
+        {
+          text: "That's one thing I can promise — every penny goes directly to penguin rescue and protection. Would it be okay if I shared how you could be part of this?",
+          nextNode: 'the_ask',
+          effects: { trust: 8, confidence: 8 },
+          checklist: ['earlyyes']
+        },
+        {
+          text: "Absolutely. So we're looking for people who'd like to support this work regularly.",
+          nextNode: 'the_ask',
+          effects: { confidence: 3 },
+          checklist: []
+        },
+        {
+          text: "Right, so shall I sign you up then?",
+          nextNode: 'the_ask',
+          effects: { confidence: -10, rapport: -5 },
+          checklist: []
+        }
+      ]
+    },
+    pre_ask_weak: {
+      npcText: "Okay... what are you suggesting exactly?",
+      npcMood: 'neutral',
+      phase: 'pre_ask',
+      responses: [
+        {
+          text: "No pressure at all. I just think what we do is special and I'd love for you to be part of it. Can I explain what being a supporter looks like?",
+          nextNode: 'the_ask',
+          effects: { rapport: 5, confidence: 5, trust: 5 },
+          checklist: []
+        },
+        {
+          text: "We're looking for monthly donors. Can I sign you up?",
+          nextNode: 'the_ask',
+          effects: { confidence: -5, rapport: -5 },
+          checklist: []
+        }
+      ]
+    },
+    the_ask: {
+      npcText: "Go ahead, I'm listening.",
+      npcMood: 'neutral',
+      phase: 'ask',
+      isAskNode: true,
+      responses: [
+        {
+          text: "A lot of our supporters give £10 a month — that's less than 35p a day — and it's enough to fund the rescue and rehabilitation of a penguin like Pip every year. It would mean the world to us, and to the penguins. Would you like to join them today?",
+          effects: { confidence: 15 },
+          checklist: ['ask'],
+          successNode: 'success_direct',
+          objectionNode: 'objection_cost',
+          failureNode: 'failure_gentle'
+        },
+        {
+          text: "Would you consider setting up a monthly donation? Even £5 a month makes a real difference to our rescue work.",
+          effects: { confidence: 5 },
+          checklist: ['ask'],
+          successNode: 'success_direct',
+          objectionNode: 'objection_cost',
+          failureNode: 'failure_gentle'
+        },
+        {
+          text: "I don't suppose you'd want to set up a monthly donation, would you? No worries if not.",
+          effects: { confidence: -10 },
+          checklist: ['ask'],
+          successNode: 'objection_cost',
+          objectionNode: 'failure_gentle',
+          failureNode: 'failure_abrupt'
+        }
+      ]
+    },
+    success_direct: {
+      npcText: "You know what, yes! I'd love to. £10 a month feels very doable and I love knowing exactly where it's going. Pip's story really got to me!",
+      npcMood: 'happy',
+      phase: 'close',
+      responses: [
+        {
+          text: "That's wonderful, Sarah — thank you so much! You're going to make such a difference. I'll get you set up now, and you'll receive a welcome pack with an update on Pip. Your niece is going to love it!",
+          nextNode: 'end_success',
+          effects: { rapport: 5, trust: 5 },
+          checklist: ['close']
+        },
+        {
+          text: "Great, thanks! Let me get you signed up.",
+          nextNode: 'end_success',
+          effects: {},
+          checklist: ['close']
+        }
+      ]
+    },
+    objection_cost: {
+      npcText: "I'd love to help, but honestly, things are a bit tight right now. I'm not sure I can commit to a monthly payment.",
+      npcMood: 'hesitant',
+      phase: 'objection',
+      responses: [
+        {
+          text: "I completely understand — and I really appreciate your honesty. The great thing is you can cancel or pause any time, no lock-in. And even £3 a month — about the price of a coffee — helps keep our rescue line running. Would something smaller feel more comfortable?",
+          nextNode: 'objection_resolved',
+          effects: { rapport: 5, trust: 12, confidence: 5 },
+          checklist: ['objection']
+        },
+        {
+          text: "No problem at all. How about starting with just £3 a month? You can always change it later.",
+          nextNode: 'partial_success',
+          effects: { trust: 5, confidence: 3 },
+          checklist: ['objection']
+        },
+        {
+          text: "But it's really not much when you think about what it does for the penguins. £10 is nothing really.",
+          nextNode: 'failure_gentle',
+          effects: { rapport: -10, trust: -10 },
+          checklist: []
+        }
+      ]
+    },
+    objection_resolved: {
+      npcText: "Oh, I didn't realise you could cancel any time. That makes it much easier. Yes, okay — let's go with £5 a month. I can manage that!",
+      npcMood: 'warm',
+      phase: 'close',
+      responses: [
+        {
+          text: "Brilliant! That's genuinely going to make a difference, Sarah. Thank you. Let me get you set up — you'll get updates so you can see exactly where your support is going. Maybe some photos for your niece too!",
+          nextNode: 'end_success',
+          effects: { rapport: 5, trust: 5 },
+          checklist: ['close']
+        }
+      ]
+    },
+    partial_success: {
+      npcText: "£3 a month... yeah, I think I could do that. It's for a good cause.",
+      npcMood: 'friendly',
+      phase: 'close',
+      responses: [
+        {
+          text: "Every bit counts, Sarah, and I really mean that. Thank you. You'll get updates showing exactly what your support achieves.",
+          nextNode: 'end_partial',
+          effects: { trust: 3 },
+          checklist: ['close']
+        }
+      ]
+    },
+    failure_gentle: {
+      npcText: "I'm sorry, I just don't think I can commit right now. Maybe another time.",
+      npcMood: 'hesitant',
+      phase: 'close',
+      responses: [
+        {
+          text: "Please don't apologise — I completely understand. It was lovely chatting with you, and if you ever want to find out more, our website is penguinrescue.org. I hope your niece keeps loving those penguins!",
+          nextNode: 'end_failure_graceful',
+          effects: { rapport: 5, trust: 3 },
+          checklist: []
+        },
+        {
+          text: "Are you sure? Even £1 would help...",
+          nextNode: 'end_failure',
+          effects: { rapport: -5, trust: -5 },
+          checklist: []
+        }
+      ]
+    },
+    failure_abrupt: {
+      npcText: "No thanks. I need to get going.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "No problem at all. Thanks for stopping by — have a great day!",
+          nextNode: 'end_failure',
+          effects: { trust: 3 },
+          checklist: []
+        }
+      ]
+    },
+    early_exit: {
+      npcText: "Look, I really just stopped to look at the photos. I'm not interested in donating, sorry.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "That's absolutely fine! Thanks for stopping by. If you ever want to learn more, check out penguinrescue.org!",
+          nextNode: 'end_failure',
+          effects: { rapport: 3 },
+          checklist: []
+        }
+      ]
+    },
+    premature_ask: {
+      npcText: "Woah, that's a bit forward. I barely know what you do yet.",
+      npcMood: 'skeptical',
+      phase: 'ask',
+      responses: [
+        {
+          text: "You're right, I'm sorry — I got ahead of myself! Let me slow down. We rescue penguins from oil spills and protect their habitats. Can I tell you about one penguin we saved?",
+          nextNode: 'charity_intro_cold',
+          effects: { rapport: 5, trust: 5, confidence: 5 },
+          checklist: []
+        },
+        {
+          text: "Fair enough. Well, take a leaflet and have a think about it?",
+          nextNode: 'early_exit',
+          effects: { rapport: -5 },
+          checklist: []
+        }
+      ]
+    },
+    end_success: {
+      npcText: "",
+      npcMood: 'happy',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'success',
+      endText: "Sarah signed up for a monthly donation to Penguin Rescue! Her niece is going to love the penguin updates.",
+      responses: []
+    },
+    end_partial: {
+      npcText: "",
+      npcMood: 'friendly',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'partial',
+      endText: "Sarah signed up for a small monthly donation. A good start — with stronger rapport and confidence, you might have secured a larger gift.",
+      responses: []
+    },
+    end_failure_graceful: {
+      npcText: "",
+      npcMood: 'neutral',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'failure',
+      endText: "Sarah didn't sign up today, but you parted on good terms. She might visit the website later.",
+      responses: []
+    },
+    end_failure: {
+      npcText: "",
+      npcMood: 'neutral',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'failure',
+      endText: "Sarah walked away without signing up. Reflect on what you might do differently next time.",
+      responses: []
+    }
+  }
+};
+
+window.SCENARIOS = window.SCENARIOS || {};
+window.SCENARIOS.major_donor = {
+  id: 'major_donor',
+  title: 'Major Donor Lunch',
+  icon: '🍽️',
+  summary: "You're at a private lunch with a high net worth individual who cares about the environment. Can you understand their vision and inspire a transformative first gift?",
+  npc: {
+    name: 'James Whitfield',
+    role: 'Businessman & Philanthropist',
+    portrait: '👔'
+  },
+  estimatedTurns: 11,
+  checklist: [
+    { id: 'greeting', label: 'Professional greeting' },
+    { id: 'motivation', label: 'Discovered their motivation' },
+    { id: 'vision', label: 'Shared vision alignment' },
+    { id: 'evidence', label: 'Presented impact evidence' },
+    { id: 'ask', label: 'Made the ask' },
+    { id: 'objection', label: 'Handled objection' },
+    { id: 'commitment', label: 'Secured commitment' }
+  ],
+  startNode: 'opening',
+  briefing: {
+    charity: "Penguin Rescue — a conservation charity with 30+ years' track record and international research partnerships.",
+    context: "You've been invited to a private lunch with James Whitfield, a successful businessman and known philanthropist with a passion for environmental causes.",
+    objective: "Inspire James to make an initial gift of £10,000 to fund a new research programme.",
+    tip: "Major donors want to be partners, not targets. Listen to his vision and align it with your charity's mission."
+  },
+  tips: {
+    opening: {
+      default: "Listen first. Discover what drives them before presenting your cause.",
+      lowRapport: "Focus on genuine connection — treat them as a partner, not a target."
+    },
+    discovery: {
+      default: "You're learning what matters to them — this is gold for your ask later.",
+      lowTrust: "Share something genuine about yourself too. Trust goes both ways."
+    },
+    rapport: {
+      default: "Great listening! Keep exploring their personal connection to the cause.",
+      lowRapport: "Ask about their experiences — people give to people they connect with."
+    },
+    vision: {
+      default: "Connect their passion directly to your charity's mission.",
+      lowInspiration: "Paint a vivid picture of the impact their support could have."
+    },
+    evidence: {
+      default: "Balance compelling stories with hard data — major donors want both.",
+      lowTrust: "Concrete numbers build credibility. Be specific about outcomes."
+    },
+    pre_ask: {
+      default: "Frame the gift as their opportunity to create change, not your need.",
+      lowConfidence: "Be direct and specific. Major donors respect clarity."
+    },
+    ask: {
+      default: "State the exact amount and tie it to specific, measurable outcomes.",
+      lowConfidence: "Don't apologise for the amount. This is an opportunity, not a favour."
+    },
+    objection: {
+      default: "Validate their concern, then address it with evidence and flexibility."
+    },
+    close: {
+      default: "Confirm next steps clearly and maintain the relationship warmth."
+    }
+  },
+  nodes: {
+    opening: {
+      npcText: "Thank you for arranging this lunch. I've heard good things about Penguin Rescue from the CEO, but I'll be honest — I get pitched by charities constantly. I'm curious to hear what makes yours different.",
+      npcMood: 'neutral',
+      phase: 'opening',
+      responses: [
+        {
+          text: "Thank you for taking the time, James. Before I tell you about us, I'd love to hear about you. What first drew you to environmental causes?",
+          effects: { rapport: 12, trust: 8 },
+          checklist: ['greeting'],
+          nextNode: 'discovery_good'
+        },
+        {
+          text: "Thanks for coming, James. Let me walk you through our programmes and the impact we're making.",
+          effects: { rapport: -3, confidence: 5, inspiration: 5 },
+          checklist: ['greeting'],
+          nextNode: 'pitch_early'
+        },
+        {
+          text: "Thanks James. We're looking for founding donors for our Antarctic programme — gifts in the region of £10,000.",
+          effects: { rapport: -12, trust: -10, confidence: -5 },
+          checklist: ['greeting', 'ask'],
+          nextNode: 'too_direct'
+        }
+      ]
+    },
+
+    discovery_good: {
+      npcText: "Well, I visited Antarctica about five years ago on an expedition. Seeing those penguin colonies — thousands of them — it was extraordinary. But our guide told us the colonies were shrinking year on year. That stuck with me.",
+      npcMood: 'friendly',
+      phase: 'discovery',
+      responses: [
+        {
+          text: "That sounds like a powerful experience. What was it about seeing the colonies that affected you most?",
+          effects: { rapport: 15, trust: 5 },
+          checklist: ['motivation'],
+          nextNode: 'discovery_deep'
+        },
+        {
+          text: "That's exactly what we're working to change. Our Antarctic Conservation Programme is specifically designed to address colony decline.",
+          effects: { rapport: 3, inspiration: 8, trust: 5 },
+          checklist: ['motivation'],
+          nextNode: 'vision_align'
+        },
+        {
+          text: "Interesting. Well, Penguin Rescue was founded 15 years ago and has grown to be the leading...",
+          effects: { rapport: -8, trust: -3 },
+          checklist: [],
+          nextNode: 'pitch_generic'
+        }
+      ]
+    },
+
+    pitch_early: {
+      npcText: "Go ahead, I'm listening.",
+      npcMood: 'neutral',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "Actually — before I do, I realise I should ask what matters to you. What drew you to environmental philanthropy?",
+          effects: { rapport: 10, trust: 8 },
+          checklist: [],
+          nextNode: 'discovery_good'
+        },
+        {
+          text: "We run three core programmes: rescue operations, habitat protection, and research. Last year we rescued over 800 penguins.",
+          effects: { inspiration: 5, trust: 5, rapport: -3 },
+          checklist: [],
+          nextNode: 'evidence_early'
+        }
+      ]
+    },
+
+    too_direct: {
+      npcText: "That's... quite direct. I appreciate the honesty, but I'd like to understand what I'd be supporting before we talk numbers.",
+      npcMood: 'skeptical',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "You're absolutely right — I apologise. Tell me, what drew you to environmental causes? I want to make sure what I share is relevant to you.",
+          effects: { rapport: 8, trust: 8, confidence: 5 },
+          checklist: [],
+          nextNode: 'discovery_good'
+        },
+        {
+          text: "Of course. Let me walk you through our programmes.",
+          effects: { rapport: 3, trust: 3 },
+          checklist: [],
+          nextNode: 'evidence_early'
+        }
+      ]
+    },
+
+    discovery_deep: {
+      npcText: "I think it was realising how fragile it all is. My company works in shipping, and I'm acutely aware of the impact our industry has on marine life. I suppose I feel a responsibility to give something back.",
+      npcMood: 'warm',
+      phase: 'discovery',
+      responses: [
+        {
+          text: "That's a really thoughtful perspective, James. Not many people in your position would make that connection so honestly. It sounds like you want your philanthropy to create tangible change in an area you feel personally connected to.",
+          effects: { rapport: 10, trust: 12, inspiration: 5 },
+          checklist: ['motivation'],
+          nextNode: 'vision_align'
+        },
+        {
+          text: "That sense of responsibility is exactly what drives our best supporters. Let me show you how we turn that into action.",
+          effects: { rapport: 5, trust: 5, inspiration: 5 },
+          checklist: ['motivation'],
+          nextNode: 'vision_align'
+        },
+        {
+          text: "The shipping industry definitely has a lot to answer for. That's actually why penguin populations are declining.",
+          effects: { rapport: -8, trust: -5 },
+          checklist: [],
+          nextNode: 'evidence_factual'
+        }
+      ]
+    },
+
+    pitch_generic: {
+      npcText: "I've read about your charity. But what I really want to know is why I should choose you over the dozen other environmental charities that have approached me.",
+      npcMood: 'neutral',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "That's a fair challenge. Rather than me telling you why, let me understand what matters to you in a partnership. What would you need to see?",
+          effects: { rapport: 8, trust: 10 },
+          checklist: [],
+          nextNode: 'discovery_good'
+        },
+        {
+          text: "What sets us apart is direct, measurable impact. For every pound donated, we demonstrate exactly where it goes.",
+          effects: { trust: 5, inspiration: 3 },
+          checklist: [],
+          nextNode: 'evidence_factual'
+        }
+      ]
+    },
+
+    evidence_early: {
+      npcText: "Those numbers are encouraging. But I hear statistics from every charity. What does the day-to-day actually look like?",
+      npcMood: 'neutral',
+      phase: 'evidence',
+      responses: [
+        {
+          text: "When an oil spill hits, our emergency team deploys within 24 hours. Last winter, we rescued 83 penguins from a single spill — one was a chick we named Pip, barely alive. Six weeks of care later, he was back in the wild. Our monitoring programme tracks every rescued penguin, and colony populations have increased 23% in our areas.",
+          effects: { rapport: 5, inspiration: 12, trust: 10 },
+          checklist: ['evidence'],
+          nextNode: 'vision_align_late'
+        },
+        {
+          text: "We run rescue operations when oil spills occur, plus long-term habitat protection and monitoring.",
+          effects: { trust: 5, inspiration: 3 },
+          checklist: [],
+          nextNode: 'vision_align_late'
+        }
+      ]
+    },
+
+    evidence_factual: {
+      npcText: "Data is important to me. What specific outcomes can you point to?",
+      npcMood: 'neutral',
+      phase: 'evidence',
+      responses: [
+        {
+          text: "Absolutely. Over the past five years: 847 penguins rescued, 92% survival rate post-rehabilitation, 23% colony growth in protected areas, and two new marine protected areas established. Every programme has independently verified metrics.",
+          effects: { trust: 12, inspiration: 5 },
+          checklist: ['evidence'],
+          nextNode: 'vision_align_late'
+        },
+        {
+          text: "We've rescued hundreds of penguins and our colony numbers are growing. I can send you our annual report.",
+          effects: { trust: 5, inspiration: 3 },
+          checklist: ['evidence'],
+          nextNode: 'vision_align_late'
+        }
+      ]
+    },
+
+    vision_align: {
+      npcText: "So how does your work connect to what I described — protecting these ecosystems for the long term?",
+      npcMood: 'engaged',
+      phase: 'vision',
+      responses: [
+        {
+          text: "Your experience in Antarctica and awareness of shipping's impact — that's exactly the perspective our Conservation Programme was built on. We're not just rescuing individual penguins; we're protecting entire ecosystems. Imagine being the person who turns that concern you feel into genuine, measurable change.",
+          effects: { rapport: 8, inspiration: 15, trust: 5 },
+          checklist: ['vision'],
+          nextNode: 'evidence_case'
+        },
+        {
+          text: "Our Antarctic Programme directly protects the colonies you visited. We combine rescue with habitat protection and research.",
+          effects: { inspiration: 8, trust: 8 },
+          checklist: ['vision'],
+          nextNode: 'evidence_case'
+        },
+        {
+          text: "We do a lot of Antarctic work. It's one of our main programme areas.",
+          effects: { inspiration: 3, trust: 3 },
+          checklist: ['vision'],
+          nextNode: 'evidence_case'
+        }
+      ]
+    },
+
+    vision_align_late: {
+      npcText: "I can see there's real substance here. How does this fit into the bigger picture — long-term conservation?",
+      npcMood: 'engaged',
+      phase: 'vision',
+      responses: [
+        {
+          text: "Our 20-year strategy doesn't just react to crises — it builds permanent protections. Marine protected areas, colony research, community training. James, this isn't a charity that reacts. It's one that's building a future where penguins thrive.",
+          effects: { inspiration: 12, trust: 10 },
+          checklist: ['vision'],
+          nextNode: 'evidence_case'
+        },
+        {
+          text: "We have a 20-year conservation strategy covering rescue, habitat protection, and research.",
+          effects: { trust: 8, inspiration: 5 },
+          checklist: ['vision'],
+          nextNode: 'evidence_case'
+        }
+      ]
+    },
+
+    evidence_case: {
+      npcText: "Walk me through the specifics. What would my support actually achieve?",
+      npcMood: 'engaged',
+      phase: 'evidence',
+      responses: [
+        {
+          text: "A founding gift of £10,000 would fund an entire season of Antarctic monitoring — three researchers, tracking 12 colonies, for a full breeding season. Last year's monitoring detected early-stage oil contamination that would have affected 400 penguins. We caught it, cleaned it, zero casualties. That's the precision this funding enables.",
+          effects: { rapport: 5, inspiration: 12, trust: 15, confidence: 5 },
+          checklist: ['evidence'],
+          nextNode: 'pre_ask'
+        },
+        {
+          text: "£10,000 funds a full season of monitoring — three researchers tracking 12 colonies. Our data shows this prevents crises before they happen.",
+          effects: { trust: 10, inspiration: 5 },
+          checklist: ['evidence'],
+          nextNode: 'pre_ask'
+        },
+        {
+          text: "Your support would help fund our various programmes. We can discuss what level works for you.",
+          effects: { confidence: -8, trust: -3 },
+          checklist: [],
+          nextNode: 'pre_ask_weak'
+        }
+      ]
+    },
+
+    pre_ask: {
+      npcText: "That's compelling. I like that you can point to specific, measurable outcomes. Too many charities speak in generalities.",
+      npcMood: 'engaged',
+      phase: 'pre_ask',
+      responses: [
+        {
+          text: "That's exactly our philosophy — every programme has clear metrics. James, I believe this is the kind of partnership where your values align perfectly with what we're building. Can I share what I had in mind?",
+          effects: { rapport: 5, confidence: 12, trust: 5 },
+          checklist: [],
+          nextNode: 'the_ask'
+        },
+        {
+          text: "I'm glad that resonates. Shall we talk about how you could be involved?",
+          effects: { confidence: 5, trust: 5 },
+          checklist: [],
+          nextNode: 'the_ask'
+        },
+        {
+          text: "So, would you like to make a donation?",
+          effects: { confidence: -8 },
+          checklist: [],
+          nextNode: 'the_ask'
+        }
+      ]
+    },
+
+    pre_ask_weak: {
+      npcText: "I'd need to understand specifically what I'd be funding before committing anything.",
+      npcMood: 'neutral',
+      phase: 'pre_ask',
+      responses: [
+        {
+          text: "Absolutely. The programme I think would resonate most is our Antarctic monitoring — targeted, evidence-based work connected to your experience. Would you like me to explain what a founding partnership looks like?",
+          effects: { trust: 8, confidence: 5, inspiration: 5 },
+          checklist: [],
+          nextNode: 'the_ask'
+        },
+        {
+          text: "Of course. We have various programmes at different funding levels.",
+          effects: { trust: 3 },
+          checklist: [],
+          nextNode: 'the_ask'
+        }
+      ]
+    },
+
+    the_ask: {
+      npcText: "Yes, let's hear it.",
+      npcMood: 'neutral',
+      phase: 'ask',
+      isAskNode: true,
+      responses: [
+        {
+          text: "James, I'd like to invite you to become a founding supporter of our Antarctic Conservation Programme with a gift of £10,000. That funds a complete monitoring season — three researchers, twelve colonies, one full breeding cycle. You'd receive quarterly impact reports, and I'd personally invite you to visit our station in the Falklands next spring. This is the transformative impact I think you're looking for.",
+          effects: { confidence: 15, trust: 5 },
+          checklist: ['ask'],
+          successNode: 'success_direct',
+          objectionNode: 'objection_evidence',
+          failureNode: 'failure_polite'
+        },
+        {
+          text: "Would you consider a founding gift of £10,000 for our Antarctic programme? It would fund a full monitoring season.",
+          effects: { confidence: 5 },
+          checklist: ['ask'],
+          successNode: 'success_direct',
+          objectionNode: 'objection_evidence',
+          failureNode: 'failure_polite'
+        },
+        {
+          text: "I know it's a significant amount, but would £10,000 be something you'd consider? No pressure of course.",
+          effects: { confidence: -10 },
+          checklist: ['ask'],
+          successNode: 'objection_evidence',
+          objectionNode: 'failure_polite',
+          failureNode: 'failure_cold'
+        }
+      ]
+    },
+
+    success_direct: {
+      npcText: "You know, I'm impressed. The specificity, the connection to my experience, the measurability — this is exactly what I look for. I'd like to go ahead with the £10,000.",
+      npcMood: 'happy',
+      phase: 'close',
+      responses: [
+        {
+          text: "James, that's extraordinary — thank you. This is the beginning of a meaningful partnership. I'll have our impact team send details this week, and let's get that Falklands trip in the diary. This is going to be something you're proud of.",
+          effects: { rapport: 5, trust: 5 },
+          checklist: ['commitment'],
+          nextNode: 'end_success'
+        },
+        {
+          text: "That's wonderful. Thank you, James. I'll send over the details this week.",
+          effects: {},
+          checklist: ['commitment'],
+          nextNode: 'end_success'
+        }
+      ]
+    },
+
+    objection_evidence: {
+      npcText: "It's an interesting proposal. But £10,000 is significant. I'd want to see more detailed impact evidence before committing. How do I know this actually works?",
+      npcMood: 'cautious',
+      phase: 'objection',
+      responses: [
+        {
+          text: "That's exactly the right question. Here's what I can offer: our full annual impact report with independently verified data, a call with our Head of Research to walk you through the methodology, and that Falklands invitation still stands — no better evidence than seeing it yourself. Would that give you the confidence you need?",
+          effects: { trust: 15, rapport: 5, confidence: 5 },
+          checklist: ['objection'],
+          nextNode: 'objection_resolved'
+        },
+        {
+          text: "We publish annual impact reports and all data is independently verified. I can send you the latest.",
+          effects: { trust: 8 },
+          checklist: ['objection'],
+          nextNode: 'objection_partial'
+        },
+        {
+          text: "I assure you the money is well spent. We're a very efficient charity.",
+          effects: { trust: -10, rapport: -5 },
+          checklist: [],
+          nextNode: 'failure_polite'
+        }
+      ]
+    },
+
+    objection_resolved: {
+      npcText: "That's thorough. I appreciate the transparency. Let's proceed with £10,000. If the impact data holds up — and I suspect it will — we can talk about ongoing partnership.",
+      npcMood: 'warm',
+      phase: 'close',
+      responses: [
+        {
+          text: "James, I couldn't ask for more. I'll make sure you have everything you need, and I'll personally follow up after you've reviewed the data. This is going to be a great partnership.",
+          effects: { rapport: 5, trust: 8 },
+          checklist: ['commitment'],
+          nextNode: 'end_success'
+        }
+      ]
+    },
+
+    objection_partial: {
+      npcText: "Send me the report. If I'm satisfied, I'll commit to £5,000 initially with a view to increasing.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "That's a very sensible approach, and I'm grateful for that commitment. I'll have the report with you by Friday, plus an invitation to speak with our research team.",
+          effects: { trust: 5 },
+          checklist: ['commitment'],
+          nextNode: 'end_partial'
+        },
+        {
+          text: "That works. I'll send it over.",
+          effects: {},
+          checklist: ['commitment'],
+          nextNode: 'end_partial'
+        }
+      ]
+    },
+
+    failure_polite: {
+      npcText: "I appreciate the presentation, but I'm not ready to commit. Let me think about it.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "Of course — no rush. I've genuinely enjoyed our conversation and I'd love to stay in touch. Would it be okay if I sent our quarterly newsletter?",
+          effects: { rapport: 5, trust: 5 },
+          checklist: [],
+          nextNode: 'end_failure_graceful'
+        },
+        {
+          text: "I understand. Can I follow up in a few weeks?",
+          effects: { trust: 3 },
+          checklist: [],
+          nextNode: 'end_failure'
+        }
+      ]
+    },
+
+    failure_cold: {
+      npcText: "I don't think this is the right fit for me. But thank you for your time.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "I appreciate your honesty, James, and I've enjoyed learning about your Antarctica experience. If anything changes, my door is always open.",
+          effects: { rapport: 3 },
+          checklist: [],
+          nextNode: 'end_failure'
+        }
+      ]
+    },
+
+    end_success: {
+      npcText: "James committed to a £10,000 founding gift for the Antarctic Conservation Programme. A transformative partnership begins!",
+      npcMood: 'happy',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'success',
+      endText: "James committed to a £10,000 founding gift for the Antarctic Conservation Programme. A transformative partnership begins!",
+      responses: []
+    },
+
+    end_partial: {
+      npcText: "James committed to an initial £5,000 with potential to grow. A solid foundation — deeper rapport and stronger evidence could have secured the full amount.",
+      npcMood: 'friendly',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'partial',
+      endText: "James committed to an initial £5,000 with potential to grow. A solid foundation — deeper rapport and stronger evidence could have secured the full amount.",
+      responses: []
+    },
+
+    end_failure_graceful: {
+      npcText: "James didn't commit today, but the relationship is intact. Better preparation and stronger evidence could create a second chance.",
+      npcMood: 'neutral',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'failure',
+      endText: "James didn't commit today, but the relationship is intact. Better preparation and stronger evidence could create a second chance.",
+      responses: []
+    },
+
+    end_failure: {
+      npcText: "James wasn't convinced. Consider how listening more and presenting stronger evidence could change the outcome.",
+      npcMood: 'neutral',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'failure',
+      endText: "James wasn't convinced. Consider how listening more and presenting stronger evidence could change the outcome.",
+      responses: []
+    }
+  }
+};
+
+window.SCENARIOS = window.SCENARIOS || {};
+window.SCENARIOS.legacy = {
+  id: 'legacy',
+  title: 'Legacy Phone Call',
+  icon: '📞',
+  summary: "A long-standing supporter has expressed interest in leaving a gift in their will. Can you have a sensitive conversation that honours their values and secures the next step?",
+  npc: {
+    name: 'Margaret Collins',
+    role: 'Long-standing supporter',
+    portrait: '👵'
+  },
+  estimatedTurns: 9,
+  checklist: [
+    { id: 'thanks', label: 'Thanked for their support' },
+    { id: 'values', label: 'Connected to their values' },
+    { id: 'longevity', label: 'Emphasised charity longevity' },
+    { id: 'legacy', label: 'Discussed legacy giving' },
+    { id: 'concerns', label: 'Addressed concerns' },
+    { id: 'nextstep', label: 'Secured next step' }
+  ],
+  startNode: 'opening',
+  briefing: {
+    charity: "Penguin Rescue — a well-established charity with a 50-year conservation strategy and endowment fund.",
+    context: "You're calling Margaret Collins, a 72-year-old retired teacher who has been a loyal monthly donor for 15 years. She recently returned a legacy interest card.",
+    objective: "Have a sensitive conversation and secure agreement to send her a legacy information pack, with a follow-up call.",
+    tip: "This conversation is about honouring her values and her late husband Gerald's memory. Never rush a legacy conversation."
+  },
+  tips: {
+    opening: {
+      default: "Start with genuine gratitude. This person has supported you for years.",
+      lowRapport: "Warmth and sincerity matter most. Thank them before anything else."
+    },
+    rapport: {
+      default: "Listen to their story — understanding their connection is essential.",
+      lowRapport: "Ask about their personal journey with the charity. Show you value them."
+    },
+    values: {
+      default: "Connect their life's work and values to the legacy conversation.",
+      lowInspiration: "Help them see how a gift extends their life's impact."
+    },
+    longevity: {
+      default: "Reassure them about the charity's future. Stability matters for legacy donors.",
+      lowTrust: "Share concrete plans for the future — they need to trust you'll be here."
+    },
+    legacy_intro: {
+      default: "Tread gently. Let them lead the pace of this conversation.",
+      lowConfidence: "Be clear but never pushy. This is about their wishes, not your targets."
+    },
+    sensitive: {
+      default: "Honour the emotion. This is about their life, values, and family."
+    },
+    concerns: {
+      default: "Put family first, always. A legacy gift should never conflict with family."
+    },
+    close: {
+      default: "Keep it low-pressure. The goal is the next step, not a final commitment."
+    }
+  },
+  nodes: {
+    opening: {
+      npcText: "Hello?",
+      npcMood: 'neutral',
+      phase: 'opening',
+      responses: [
+        {
+          text: "Hello, Mrs Collins? This is Alex from Penguin Rescue. I'm calling first and foremost to say a huge thank you — you've been supporting us for fifteen years and that means the world to us. I also wanted to follow up on the legacy information card you sent back. Is now a good time to chat?",
+          effects: { rapport: 12, trust: 10 },
+          checklist: ['thanks'],
+          nextNode: 'warm_start'
+        },
+        {
+          text: "Hello Mrs Collins, this is Alex from Penguin Rescue. I'm calling about the legacy giving card you returned. Do you have a few minutes?",
+          effects: { rapport: -3, trust: 3 },
+          checklist: ['thanks'],
+          nextNode: 'functional_start'
+        },
+        {
+          text: "Hi, I'm calling from Penguin Rescue about gifts in wills. Can I speak to you about leaving a legacy?",
+          effects: { rapport: -10, trust: -8 },
+          checklist: [],
+          nextNode: 'cold_start'
+        }
+      ]
+    },
+    warm_start: {
+      npcText: "Oh, how lovely! Yes, of course I have time. And fifteen years — goodness, has it really been that long? It doesn't feel it. My husband Gerald and I started supporting you together, actually, back when we saw that documentary about the penguins.",
+      npcMood: 'warm',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "Fifteen years is incredible, Mrs Collins. It sounds like you and Gerald shared something really special with your connection to the penguins. Would you mind telling me what it was about that documentary that moved you both?",
+          effects: { rapport: 15, inspiration: 5 },
+          checklist: ['values'],
+          nextNode: 'values_deep'
+        },
+        {
+          text: "That's wonderful. So, you sent back our legacy information card — what prompted you to do that?",
+          effects: { rapport: 3, trust: 3 },
+          checklist: [],
+          nextNode: 'legacy_early'
+        },
+        {
+          text: "Great. So the legacy card — were you thinking about a specific amount?",
+          effects: { rapport: -12, trust: -10 },
+          checklist: [],
+          nextNode: 'too_pushy'
+        }
+      ]
+    },
+    functional_start: {
+      npcText: "Yes, I sent that back. I've been thinking about it for a while actually.",
+      npcMood: 'neutral',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "I'm really glad you did. Before we get into that, I just want to say — your fifteen years of support has genuinely made a difference. Can I ask, what first inspired you and your husband to support Penguin Rescue?",
+          effects: { rapport: 10, trust: 8, inspiration: 5 },
+          checklist: ['thanks', 'values'],
+          nextNode: 'values_deep'
+        },
+        {
+          text: "That's great. Can I ask what prompted you to send it back?",
+          effects: { rapport: 5, trust: 3 },
+          checklist: [],
+          nextNode: 'values_surface'
+        }
+      ]
+    },
+    cold_start: {
+      npcText: "Oh... well, yes, I did send back a card. But I'm not sure I'm ready to discuss specifics.",
+      npcMood: 'cautious',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "Of course, and there's absolutely no pressure. I'm sorry if I jumped in too quickly. Actually, I'd love to start by saying thank you — you've been supporting us for fifteen years and that's extraordinary. Can I ask what first drew you to Penguin Rescue?",
+          effects: { rapport: 10, trust: 10 },
+          checklist: ['thanks'],
+          nextNode: 'values_deep'
+        },
+        {
+          text: "No problem. Would you like me to just send you some information in the post?",
+          effects: { rapport: 3, trust: 5 },
+          checklist: [],
+          nextNode: 'early_exit_offer'
+        }
+      ]
+    },
+    values_deep: {
+      npcText: "It was a BBC documentary about penguin colonies being devastated by an oil spill. Gerald — that's my late husband — he just sat there with tears in his eyes. He was a biology teacher, you see, and he always said we had a duty to protect the natural world. We signed up the very next day.",
+      npcMood: 'emotional',
+      phase: 'values',
+      responses: [
+        {
+          text: "What a beautiful memory. It sounds like protecting the natural world was woven into both your lives — through Gerald's teaching and through your years of supporting conservation. That kind of lifelong commitment is genuinely rare and special.",
+          effects: { rapport: 10, inspiration: 15, trust: 5 },
+          checklist: ['values'],
+          nextNode: 'longevity_talk'
+        },
+        {
+          text: "That's a lovely story. Gerald sounds wonderful. Your support since then has helped save hundreds of penguins.",
+          effects: { rapport: 5, inspiration: 8, trust: 5 },
+          checklist: [],
+          nextNode: 'longevity_talk'
+        },
+        {
+          text: "That's nice. So since you care about the cause, have you considered what leaving a gift in your will might look like?",
+          effects: { rapport: -8, trust: -5 },
+          checklist: [],
+          nextNode: 'legacy_premature'
+        }
+      ]
+    },
+    values_surface: {
+      npcText: "Well, I've been thinking about it since Gerald passed two years ago. He always said we should do something meaningful with what we leave behind.",
+      npcMood: 'gentle',
+      phase: 'values',
+      responses: [
+        {
+          text: "I'm sorry for your loss, Mrs Collins. It sounds like Gerald's values live on strongly in you. The fact that you're thinking about this — about continuing to make a difference — that's really remarkable.",
+          effects: { rapport: 12, inspiration: 10, trust: 8 },
+          checklist: ['values'],
+          nextNode: 'longevity_talk'
+        },
+        {
+          text: "I understand. It's a thoughtful thing to consider. Let me tell you about our legacy programme.",
+          effects: { rapport: 3, trust: 3, inspiration: 5 },
+          checklist: ['values'],
+          nextNode: 'legacy_intro'
+        }
+      ]
+    },
+    legacy_premature: {
+      npcText: "I... well, I haven't really thought about specifics. I just wanted to find out more about what's involved.",
+      npcMood: 'hesitant',
+      phase: 'legacy_intro',
+      responses: [
+        {
+          text: "Of course — just information, no commitment at all. But actually, before we get to that, I'd love to know more about your connection to our work. Fifteen years means you've seen us grow — what's kept you giving all this time?",
+          effects: { rapport: 8, trust: 8 },
+          checklist: [],
+          nextNode: 'values_deep'
+        },
+        {
+          text: "No problem. I'll talk you through the basics of how it works.",
+          effects: { trust: 3, rapport: -3 },
+          checklist: [],
+          nextNode: 'legacy_explain'
+        }
+      ]
+    },
+    early_exit_offer: {
+      npcText: "Actually... yes, maybe that would be better. Although — well, I do have a few questions if you don't mind?",
+      npcMood: 'neutral',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "Of course! I'd be happy to answer anything. And honestly, there's no rush with any of this. What's on your mind?",
+          effects: { rapport: 8, trust: 10 },
+          checklist: [],
+          nextNode: 'values_surface'
+        },
+        {
+          text: "Sure, what would you like to know?",
+          effects: { trust: 5 },
+          checklist: [],
+          nextNode: 'legacy_explain'
+        }
+      ]
+    },
+    legacy_early: {
+      npcText: "I've been thinking about it since Gerald passed. He always said we should do something meaningful.",
+      npcMood: 'neutral',
+      phase: 'legacy_intro',
+      responses: [
+        {
+          text: "I'm sorry to hear about Gerald. It sounds like continuing to make a difference was something you shared. Before we talk about the specifics, can I ask — what's kept you supporting Penguin Rescue all these years?",
+          effects: { rapport: 10, trust: 8 },
+          checklist: ['values'],
+          nextNode: 'values_deep'
+        },
+        {
+          text: "I understand. Let me explain how legacy giving works.",
+          effects: { trust: 3 },
+          checklist: [],
+          nextNode: 'legacy_explain'
+        }
+      ]
+    },
+    too_pushy: {
+      npcText: "Goodness, I only sent back a card! I'm not ready to discuss amounts. That's very personal.",
+      npcMood: 'defensive',
+      phase: 'rapport',
+      responses: [
+        {
+          text: "Mrs Collins, I sincerely apologise. That was completely inappropriate. You're right — this is deeply personal. Can we start again? I'd actually just love to hear about your experience as a supporter.",
+          effects: { rapport: 5, trust: 5, confidence: 5 },
+          checklist: [],
+          nextNode: 'values_surface'
+        },
+        {
+          text: "I'm sorry. Shall I just send you the information pack?",
+          effects: { rapport: 3, trust: 3 },
+          checklist: [],
+          nextNode: 'early_exit_offer'
+        }
+      ]
+    },
+    longevity_talk: {
+      npcText: "I do worry sometimes though — you hear about charities closing down or merging. Will Penguin Rescue still be here in twenty, thirty years?",
+      npcMood: 'curious',
+      phase: 'longevity',
+      responses: [
+        {
+          text: "That's such an important question. Penguin Rescue has been operating for over 30 years, and we've just launched a 50-year conservation strategy. We have long-term partnerships with universities and government agencies, and our endowment fund means we're built to last. A legacy gift would be part of protecting penguins for generations — much like how Gerald's teaching shaped generations of students.",
+          effects: { rapport: 5, trust: 15, inspiration: 10 },
+          checklist: ['longevity'],
+          nextNode: 'legacy_natural'
+        },
+        {
+          text: "We've been going for 30 years and recently put in place a 50-year strategy. We're not going anywhere.",
+          effects: { trust: 8, inspiration: 3 },
+          checklist: ['longevity'],
+          nextNode: 'legacy_natural'
+        },
+        {
+          text: "I wouldn't worry about that. We're well-established.",
+          effects: { trust: -3 },
+          checklist: ['longevity'],
+          nextNode: 'legacy_natural'
+        }
+      ]
+    },
+    legacy_natural: {
+      npcText: "That's very reassuring. Gerald would have approved of the long-term thinking. So... the card I sent back. I suppose I've been thinking about what kind of mark I want to leave.",
+      npcMood: 'warm',
+      phase: 'legacy_intro',
+      responses: [
+        {
+          text: "That's a beautiful way to put it. It sounds like for you, that mark is about continuing something you and Gerald started — protecting the natural world. Many dedicated supporters feel the same. Can I share how a gift in a will works with us? It's simpler than most people expect.",
+          effects: { rapport: 8, trust: 8, confidence: 8, inspiration: 5 },
+          checklist: ['legacy'],
+          nextNode: 'legacy_explain'
+        },
+        {
+          text: "That's a lovely thought. Shall I explain how legacy giving works?",
+          effects: { trust: 5, confidence: 3 },
+          checklist: ['legacy'],
+          nextNode: 'legacy_explain'
+        },
+        {
+          text: "Great. Basically you'd just need to speak to your solicitor about adding us to your will.",
+          effects: { rapport: -5, trust: -3, confidence: -5 },
+          checklist: ['legacy'],
+          nextNode: 'concern_family'
+        }
+      ]
+    },
+    legacy_intro: {
+      npcText: "Yes, tell me how it all works.",
+      npcMood: 'neutral',
+      phase: 'legacy_intro',
+      responses: [
+        {
+          text: "A gift in your will is one of the most meaningful ways to support a cause you care about. It only takes effect after your family and loved ones are taken care of — that's always the priority. Most people leave a specific amount or a small percentage of their estate. Your solicitor adds a simple clause. No obligation, and you can change it any time.",
+          effects: { trust: 10, confidence: 5 },
+          checklist: ['legacy'],
+          nextNode: 'concern_family'
+        },
+        {
+          text: "It's straightforward — you speak to your solicitor about adding a clause to your will leaving a gift to Penguin Rescue.",
+          effects: { trust: 3, confidence: 3 },
+          checklist: ['legacy'],
+          nextNode: 'concern_family'
+        }
+      ]
+    },
+    legacy_explain: {
+      npcText: "And there's no minimum amount or anything like that?",
+      npcMood: 'curious',
+      phase: 'legacy_intro',
+      responses: [
+        {
+          text: "Not at all. Every gift, whatever the size, makes a difference. Some leave a specific sum, others a small percentage — perhaps 1% or 5%. What matters isn't the amount, it's the intention. And your family always comes first — a legacy gift only ever comes after your loved ones are provided for.",
+          effects: { rapport: 5, trust: 12, confidence: 5, inspiration: 5 },
+          checklist: [],
+          nextNode: 'concern_family'
+        },
+        {
+          text: "No minimum at all. Any amount helps.",
+          effects: { trust: 5 },
+          checklist: [],
+          nextNode: 'concern_family'
+        }
+      ]
+    },
+    concern_family: {
+      npcText: "That's the thing that concerns me most. I want to do something for Penguin Rescue, but my grandchildren — I have three — I want to make sure they're looked after first. I wouldn't want them to feel I was giving their inheritance away.",
+      npcMood: 'worried',
+      phase: 'concerns',
+      responses: [
+        {
+          text: "Absolutely, Mrs Collins, and that is exactly how it should be. Your grandchildren come first, always. Many people find that after providing for family, they can leave a small gift to a cause they love — even 1% makes a real difference while barely affecting the estate. And some of our supporters tell us their grandchildren are actually proud that gran is helping save penguins. It becomes part of the family's values.",
+          effects: { rapport: 8, trust: 15, inspiration: 5 },
+          checklist: ['concerns'],
+          nextNode: 'concern_resolved'
+        },
+        {
+          text: "Your family should always come first. A legacy gift is typically a small percentage after family is taken care of.",
+          effects: { trust: 8 },
+          checklist: ['concerns'],
+          nextNode: 'concern_partial'
+        },
+        {
+          text: "I'm sure your grandchildren will be well looked after. Even a small gift to us would make such a difference.",
+          effects: { rapport: -10, trust: -8 },
+          checklist: [],
+          nextNode: 'concern_dismissed'
+        }
+      ]
+    },
+    concern_resolved: {
+      npcText: "Oh, that's lovely to hear — about the grandchildren being proud. I think Gerald's grandchildren would actually love knowing that their grandad's legacy of caring for wildlife lives on. You've given me a lot to think about.",
+      npcMood: 'relieved',
+      phase: 'close',
+      responses: [
+        {
+          text: "I'm so glad, Mrs Collins. There's absolutely no rush. What I'd love to do is pop our legacy information pack in the post — it explains everything simply, no jargon, no obligation. You could read it at your leisure, chat with your family, and I'd be happy to call again in a few weeks to answer any questions. Would that be helpful?",
+          effects: { rapport: 5, trust: 8, confidence: 10, inspiration: 5 },
+          checklist: [],
+          nextNode: 'the_ask'
+        },
+        {
+          text: "Shall I send you our information pack to read at home?",
+          effects: { trust: 3, confidence: 5 },
+          checklist: [],
+          nextNode: 'the_ask'
+        }
+      ]
+    },
+    concern_partial: {
+      npcText: "That makes sense. I think I need to think about it more and perhaps talk to my daughter.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "That's a really wise idea. These decisions are much better made as a family. Would it help if I sent our legacy information pack? It's straightforward and might help you have that conversation.",
+          effects: { trust: 8, confidence: 8, rapport: 3 },
+          checklist: [],
+          nextNode: 'the_ask'
+        },
+        {
+          text: "Of course. Can I send you some information?",
+          effects: { trust: 3, confidence: 3 },
+          checklist: [],
+          nextNode: 'the_ask'
+        }
+      ]
+    },
+    concern_dismissed: {
+      npcText: "Well, I'm not so sure about that. My eldest granddaughter is just starting university and...",
+      npcMood: 'defensive',
+      phase: 'concerns',
+      responses: [
+        {
+          text: "Mrs Collins, I'm sorry — I didn't mean to be dismissive. Your grandchildren's needs are the most important thing. A legacy gift should only ever be something you're completely comfortable with. Would it help if I simply sent some information to read in your own time? No pressure at all.",
+          effects: { rapport: 8, trust: 8, confidence: 3 },
+          checklist: ['concerns'],
+          nextNode: 'the_ask'
+        },
+        {
+          text: "I understand. Perhaps it's not the right time.",
+          effects: { rapport: 3 },
+          checklist: [],
+          nextNode: 'end_failure_graceful'
+        }
+      ]
+    },
+    the_ask: {
+      npcText: "Yes, I think that would be good.",
+      npcMood: 'warm',
+      phase: 'close',
+      isAskNode: true,
+      responses: [
+        {
+          text: "Wonderful. I'll pop the legacy information pack in the post this week — it covers everything clearly and simply. I'll include my direct number so you can call any time. And if it's alright with you, I'd love to give you a ring in about three weeks, just to see if there's anything I can help with. Would that be okay?",
+          effects: { confidence: 10, trust: 5, rapport: 3 },
+          checklist: ['nextstep'],
+          successNode: 'success_warm',
+          objectionNode: 'hesitation',
+          failureNode: 'failure_gentle'
+        },
+        {
+          text: "I'll send you the information pack. Can I call you again in a few weeks to follow up?",
+          effects: { confidence: 5 },
+          checklist: ['nextstep'],
+          successNode: 'success_warm',
+          objectionNode: 'hesitation',
+          failureNode: 'failure_gentle'
+        },
+        {
+          text: "Great. And when you've read it, you can just call your solicitor to get it set up.",
+          effects: { confidence: -8, trust: -5 },
+          checklist: ['nextstep'],
+          successNode: 'hesitation',
+          objectionNode: 'failure_gentle',
+          failureNode: 'failure_cold'
+        }
+      ]
+    },
+    success_warm: {
+      npcText: "That would be lovely, dear. You know, I feel much better about this now. Gerald would have wanted this — I know he would. Thank you for being so patient and kind.",
+      npcMood: 'grateful',
+      phase: 'close',
+      responses: [
+        {
+          text: "Thank you, Mrs Collins — and thank you for fifteen years of making a difference for penguins. Gerald's legacy of caring is something truly special, and it's been a privilege to talk with you today. You'll have the pack by the end of the week.",
+          effects: { rapport: 5, trust: 5, inspiration: 5 },
+          checklist: [],
+          nextNode: 'end_success'
+        }
+      ]
+    },
+    hesitation: {
+      npcText: "Well... I'm not sure about the follow-up call. Can I just read the information first and get in touch if I want to?",
+      npcMood: 'cautious',
+      phase: 'close',
+      responses: [
+        {
+          text: "Of course — absolutely no pressure. I'll include my details in the pack and you can reach out whenever suits you, whether that's next week or next year. The door is always open, Mrs Collins.",
+          effects: { rapport: 5, trust: 8 },
+          checklist: [],
+          nextNode: 'end_partial'
+        },
+        {
+          text: "Sure, but it's usually helpful to have someone to talk through questions. Are you sure?",
+          effects: { trust: -3 },
+          checklist: [],
+          nextNode: 'end_partial'
+        }
+      ]
+    },
+    failure_gentle: {
+      npcText: "I think I need more time to think about all of this. It's quite a big decision.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "It absolutely is, and there's no rush at all. I'll send the information pack anyway, and it'll be there whenever you're ready. It's been lovely chatting with you, Mrs Collins, and thank you for everything you do for Penguin Rescue.",
+          effects: { rapport: 5, trust: 5 },
+          checklist: [],
+          nextNode: 'end_failure_graceful'
+        },
+        {
+          text: "I understand. Thanks for your time.",
+          effects: { trust: 3 },
+          checklist: [],
+          nextNode: 'end_failure'
+        }
+      ]
+    },
+    failure_cold: {
+      npcText: "I think I'll leave it for now, actually. I'm not sure it's for me.",
+      npcMood: 'neutral',
+      phase: 'close',
+      responses: [
+        {
+          text: "That's completely fine, Mrs Collins. Thank you for even considering it, and thank you for your years of wonderful support. We're grateful for every month.",
+          effects: { rapport: 3, trust: 3 },
+          checklist: [],
+          nextNode: 'end_failure'
+        }
+      ]
+    },
+    end_success: {
+      npcText: "",
+      npcMood: 'grateful',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'success',
+      endText: "Margaret agreed to receive the legacy pack and welcomed a follow-up call. She feels connected, valued, and inspired to continue Gerald's legacy of conservation.",
+      responses: []
+    },
+    end_partial: {
+      npcText: "",
+      npcMood: 'friendly',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'partial',
+      endText: "Margaret will receive the information pack but didn't agree to a follow-up call. A gentler approach and stronger rapport could have secured that next step.",
+      responses: []
+    },
+    end_failure_graceful: {
+      npcText: "",
+      npcMood: 'neutral',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'failure',
+      endText: "Margaret wasn't ready to take the next step, but the relationship is intact. She may return to this in her own time.",
+      responses: []
+    },
+    end_failure: {
+      npcText: "",
+      npcMood: 'neutral',
+      phase: 'close',
+      isEndNode: true,
+      endOutcome: 'failure',
+      endText: "Margaret didn't engage with the legacy conversation. A more sensitive, values-led approach could have opened the door.",
+      responses: []
+    }
+  }
+};
+
+(function() {
+  'use strict';
+
+  // ============================================================================
+  // GAME STATE
+  // ============================================================================
+
+  const GameState = {
+    currentScenario: null,
+    currentNode: null,
+    turnCount: 0,
+    stats: {
+      rapport: 50,
+      inspiration: 50,
+      confidence: 50,
+      trust: 50
+    },
+    completedChecklist: new Set(),
+    history: [],
+    typing: false,
+
+    reset() {
+      this.currentScenario = null;
+      this.currentNode = null;
+      this.turnCount = 0;
+      this.stats = {
+        rapport: 50,
+        inspiration: 50,
+        confidence: 50,
+        trust: 50
+      };
+      this.completedChecklist = new Set();
+      this.history = [];
+      this.typing = false;
+    },
+
+    applyEffects(effects) {
+      if (!effects) return;
+
+      for (const [stat, delta] of Object.entries(effects)) {
+        if (this.stats.hasOwnProperty(stat)) {
+          this.stats[stat] += delta;
+          // Clamp between 0 and 100
+          this.stats[stat] = Math.max(0, Math.min(100, this.stats[stat]));
+        }
+      }
+    },
+
+    getOverallScore() {
+      const { rapport, inspiration, confidence, trust } = this.stats;
+      return (rapport + inspiration + confidence + trust) / 4;
+    },
+
+    getStarRating() {
+      const score = this.getOverallScore();
+      if (score >= 75) return 3;
+      if (score >= 50) return 2;
+      if (score >= 25) return 1;
+      return 0;
+    },
+
+    getFinalScore(scenario) {
+      if (!scenario) return this.getOverallScore();
+
+      const overall = this.getOverallScore();
+      const checklistBonus = scenario.checklist
+        ? (this.completedChecklist.size / scenario.checklist.length) * 15
+        : 0;
+
+      return Math.min(100, overall + checklistBonus);
+    }
+  };
+
+  // ============================================================================
+  // SCENARIOS GLOBAL
+  // ============================================================================
+
+  // Initialize scenarios object if not already present
+  window.SCENARIOS = window.SCENARIOS || {};
+
+  // ============================================================================
+  // SCREEN MANAGEMENT
+  // ============================================================================
+
+  function showScreen(screenId) {
+    // Hide all screens
+    const screens = document.querySelectorAll('.screen');
+    screens.forEach(screen => screen.classList.remove('active'));
+
+    // Show target screen
+    const targetScreen = document.getElementById(screenId);
+    if (targetScreen) {
+      targetScreen.classList.add('active');
+    }
+  }
+
+  // ============================================================================
+  // MENU RENDERING
+  // ============================================================================
+
+  function renderMenu() {
+    const grid = document.getElementById('scenario-grid');
+    if (!grid) return;
+
+    grid.innerHTML = '';
+
+    // Render each scenario as a card
+    for (const [id, scenario] of Object.entries(window.SCENARIOS)) {
+      const card = document.createElement('div');
+      card.className = 'scenario-card';
+
+      card.innerHTML = `
+        <div class="scenario-icon">${scenario.icon || '💬'}</div>
+        <h2>${scenario.title || 'Untitled Scenario'}</h2>
+        <p class="scenario-summary">${scenario.summary || ''}</p>
+        <button class="btn btn-primary" data-scenario="${id}">Start Scenario</button>
+      `;
+
+      // Add click handler to button
+      const button = card.querySelector('button');
+      button.addEventListener('click', () => startScenario(id));
+
+      grid.appendChild(card);
+    }
+  }
+
+  // ============================================================================
+  // SCENARIO INITIALIZATION
+  // ============================================================================
+
+  function startScenario(scenarioId) {
+    const scenario = window.SCENARIOS[scenarioId];
+    if (!scenario) {
+      console.error(`Scenario "${scenarioId}" not found`);
+      return;
+    }
+
+    // Store pending scenario for briefing
+    GameState._pendingScenario = scenarioId;
+
+    // Show briefing modal if briefing data exists
+    if (scenario.briefing) {
+      showBriefingModal(scenario);
+    } else {
+      launchConversation(scenarioId);
+    }
+  }
+
+  function showBriefingModal(scenario) {
+    const modal = document.getElementById('briefing-modal');
+    const title = document.getElementById('briefing-title');
+    const body = document.getElementById('briefing-body');
+
+    if (!modal || !title || !body) return;
+
+    title.textContent = scenario.title || 'Scenario Briefing';
+
+    const b = scenario.briefing;
+    body.innerHTML = `
+      <div class="briefing-section">
+        <h4>🏢 The Charity</h4>
+        <p>${b.charity || ''}</p>
+      </div>
+      <div class="briefing-section">
+        <h4>📍 The Situation</h4>
+        <p>${b.context || ''}</p>
+      </div>
+      <div class="briefing-section">
+        <h4>🎯 Your Objective</h4>
+        <p>${b.objective || ''}</p>
+      </div>
+      <div class="briefing-tip">${b.tip || ''}</div>
+    `;
+
+    modal.style.display = 'flex';
+  }
+
+  function launchConversation(scenarioId) {
+    // Reset game state
+    GameState.reset();
+    GameState.currentScenario = scenarioId;
+
+    const scenario = window.SCENARIOS[scenarioId];
+    if (!scenario) return;
+
+    // Update NPC info in sidebar
+    const npcPortrait = document.getElementById('npc-portrait');
+    const npcName = document.getElementById('npc-name');
+    const npcRole = document.getElementById('npc-role');
+
+    if (npcPortrait && scenario.npc) {
+      npcPortrait.textContent = scenario.npc.portrait || '👤';
+    }
+    if (npcName && scenario.npc) {
+      npcName.textContent = scenario.npc.name || 'NPC';
+    }
+    if (npcRole && scenario.npc) {
+      npcRole.textContent = scenario.npc.role || '';
+    }
+
+    const convTitle = document.getElementById('conv-title');
+    if (convTitle) convTitle.textContent = scenario.title || '';
+
+    // Render checklist
+    updateChecklist(scenario);
+
+    // Clear dialogue log
+    const dialogueLog = document.getElementById('dialogue-log');
+    if (dialogueLog) {
+      dialogueLog.innerHTML = '';
+    }
+
+    // Clear response options
+    const responseOptions = document.getElementById('response-options');
+    if (responseOptions) {
+      responseOptions.innerHTML = '';
+    }
+
+    // Reset progress
+    updateProgress(0, scenario.estimatedTurns || 10);
+
+    // Show conversation screen
+    showScreen('screen-conversation');
+
+    // Start at the beginning
+    renderNode(scenario.startNode || 'start');
+  }
+
+  // ============================================================================
+  // NODE RENDERING
+  // ============================================================================
+
+  function renderNode(nodeId) {
+    GameState.currentNode = nodeId;
+
+    const scenario = window.SCENARIOS[GameState.currentScenario];
+    if (!scenario || !scenario.nodes) {
+      console.error('Invalid scenario or missing nodes');
+      return;
+    }
+
+    const node = scenario.nodes[nodeId];
+    if (!node) {
+      console.error(`Node "${nodeId}" not found`);
+      return;
+    }
+
+    // Check if this is an end node
+    if (node.isEndNode) {
+      showResults(node.endOutcome, node.endText);
+      return;
+    }
+
+    // Increment turn count
+    GameState.turnCount++;
+    updateProgress(GameState.turnCount, scenario.estimatedTurns || 10);
+
+    // Update NPC mood
+    if (node.npcMood) {
+      updateMood(node.npcMood);
+    }
+
+    // Update coaching tip
+    updateCoachingTip(node, GameState.stats, scenario);
+
+    // Show typing indicator, then NPC message
+    showTypingIndicator();
+
+    // Calculate typing delay based on text length
+    const typingDelay = calculateTypingDelay(node.npcText);
+
+    setTimeout(() => {
+      hideTypingIndicator();
+      addMessage('npc', node.npcText, scenario.npc);
+
+      // Show response buttons after message appears
+      if (node.responses && node.responses.length > 0) {
+        showResponseButtons(node.responses);
+      }
+    }, typingDelay);
+  }
+
+  // ============================================================================
+  // TYPING INDICATOR
+  // ============================================================================
+
+  function calculateTypingDelay(text) {
+    // Check if user prefers reduced motion
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) return 0;
+
+    // Calculate based on text length: ~30ms per character, min 500ms, max 2000ms
+    const baseDelay = text ? text.length * 30 : 500;
+    return Math.max(500, Math.min(2000, baseDelay));
+  }
+
+  function showTypingIndicator() {
+    GameState.typing = true;
+
+    const dialogueLog = document.getElementById('dialogue-log');
+    if (!dialogueLog) return;
+
+    const scenario = window.SCENARIOS[GameState.currentScenario];
+    const npc = scenario ? scenario.npc : {};
+
+    const indicator = document.createElement('div');
+    indicator.className = 'dialogue-msg npc typing-indicator';
+    indicator.id = 'typing-indicator';
+    indicator.innerHTML = `
+      <div class="msg-avatar npc">${npc.portrait || '👤'}</div>
+      <div class="msg-bubble">
+        <span class="msg-name">${npc.name || 'NPC'}</span>
+        <div class="typing-dots">
+          <span></span>
+          <span></span>
+          <span></span>
+        </div>
+      </div>
+    `;
+
+    dialogueLog.appendChild(indicator);
+    scrollDialogueToBottom();
+
+    // Disable response buttons during typing
+    disableResponseButtons();
+  }
+
+  function hideTypingIndicator() {
+    GameState.typing = false;
+
+    const indicator = document.getElementById('typing-indicator');
+    if (indicator) {
+      indicator.remove();
+    }
+  }
+
+  // ============================================================================
+  // MESSAGE DISPLAY
+  // ============================================================================
+
+  function addMessage(speaker, text, npcData) {
+    const dialogueLog = document.getElementById('dialogue-log');
+    if (!dialogueLog) return;
+
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `dialogue-msg ${speaker}`;
+
+    let avatar, name;
+
+    if (speaker === 'npc') {
+      avatar = npcData && npcData.portrait ? npcData.portrait : '👤';
+      name = npcData && npcData.name ? npcData.name : 'NPC';
+    } else {
+      avatar = '🧑';
+      name = 'You';
+    }
+
+    messageDiv.innerHTML = `
+      <div class="msg-avatar ${speaker}">${avatar}</div>
+      <div class="msg-bubble">
+        <span class="msg-name">${name}</span>
+        <p>${text}</p>
+      </div>
+    `;
+
+    dialogueLog.appendChild(messageDiv);
+
+    // Add to history
+    GameState.history.push({ speaker, text });
+
+    scrollDialogueToBottom();
+  }
+
+  function scrollDialogueToBottom() {
+    const dialogueLog = document.getElementById('dialogue-log');
+    if (dialogueLog) {
+      requestAnimationFrame(() => {
+        dialogueLog.scrollTop = dialogueLog.scrollHeight;
+      });
+    }
+  }
+
+  // ============================================================================
+  // RESPONSE BUTTONS
+  // ============================================================================
+
+  function showResponseButtons(responses) {
+    const responseOptions = document.getElementById('response-options');
+    if (!responseOptions) return;
+
+    responseOptions.innerHTML = '';
+
+    const letters = ['A', 'B', 'C', 'D'];
+
+    // Shuffle response order (Fisher-Yates)
+    const indices = responses.map((_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [indices[i], indices[j]] = [indices[j], indices[i]];
+    }
+
+    indices.forEach((originalIndex, displayIndex) => {
+      const response = responses[originalIndex];
+      const button = document.createElement('button');
+      button.className = 'response-btn';
+
+      button.innerHTML = `
+        <span class="response-letter">${letters[displayIndex] || ''}</span>
+        <span class="response-text">${response.text}</span>
+      `;
+
+      button.addEventListener('click', () => handleChoice(originalIndex));
+
+      responseOptions.appendChild(button);
+    });
+
+    // Focus first button for accessibility
+    const firstButton = responseOptions.querySelector('.response-btn');
+    if (firstButton) {
+      setTimeout(() => firstButton.focus(), 50);
+    }
+
+    // Scroll to show latest content
+    scrollDialogueToBottom();
+  }
+
+  function disableResponseButtons() {
+    const buttons = document.querySelectorAll('.response-btn');
+    buttons.forEach(btn => {
+      btn.disabled = true;
+      btn.style.opacity = '0.5';
+      btn.style.cursor = 'not-allowed';
+    });
+  }
+
+  function enableResponseButtons() {
+    const buttons = document.querySelectorAll('.response-btn');
+    buttons.forEach(btn => {
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      btn.style.cursor = 'pointer';
+    });
+  }
+
+  // ============================================================================
+  // CHOICE HANDLING
+  // ============================================================================
+
+  function handleChoice(index) {
+    const scenario = window.SCENARIOS[GameState.currentScenario];
+    if (!scenario || !scenario.nodes) return;
+
+    const node = scenario.nodes[GameState.currentNode];
+    if (!node || !node.responses || !node.responses[index]) return;
+
+    const response = node.responses[index];
+
+    // Add player message to log
+    addMessage('player', response.text);
+
+    // Apply stat effects
+    if (response.effects) {
+      GameState.applyEffects(response.effects);
+      updateStatsDisplay();
+    }
+
+    // Mark checklist items
+    if (response.checklist && Array.isArray(response.checklist)) {
+      response.checklist.forEach(item => {
+        GameState.completedChecklist.add(item);
+      });
+      updateChecklist(scenario);
+    }
+
+    // Determine next node
+    let nextNodeId;
+
+    if (response.nextNode) {
+      // Simple next node
+      nextNodeId = response.nextNode;
+    } else if (response.successNode && response.objectionNode && response.failureNode) {
+      // Ask node - evaluate based on stats
+      const result = evaluateAsk();
+      if (result === 'success') {
+        nextNodeId = response.successNode;
+      } else if (result === 'objection') {
+        nextNodeId = response.objectionNode;
+      } else {
+        nextNodeId = response.failureNode;
+      }
+    } else {
+      console.error('Response has no valid next node configuration');
+      return;
+    }
+
+    // Clear response options
+    const responseOptions = document.getElementById('response-options');
+    if (responseOptions) {
+      responseOptions.innerHTML = '';
+    }
+
+    // Render next node
+    if (nextNodeId) {
+      renderNode(nextNodeId);
+    }
+  }
+
+  // ============================================================================
+  // ASK EVALUATION
+  // ============================================================================
+
+  function evaluateAsk() {
+    const { rapport, inspiration, confidence, trust } = GameState.stats;
+
+    // Weighted score calculation
+    const askScore = (rapport * 0.25) + (inspiration * 0.20) + (confidence * 0.30) + (trust * 0.25);
+
+    if (askScore >= 65) return 'success';
+    if (askScore >= 45) return 'objection';
+    return 'failure';
+  }
+
+  // ============================================================================
+  // CHECKLIST MANAGEMENT
+  // ============================================================================
+
+  function updateChecklist(scenario) {
+    const checklistEl = document.getElementById('checklist');
+    if (!checklistEl || !scenario.checklist) return;
+
+    checklistEl.innerHTML = '';
+
+    scenario.checklist.forEach(item => {
+      const li = document.createElement('li');
+      const isCompleted = GameState.completedChecklist.has(item.id);
+
+      if (isCompleted) {
+        li.className = 'completed';
+      }
+
+      li.innerHTML = `
+        <span class="check-icon">${isCompleted ? '✅' : '⬜'}</span>
+        <span>${item.label}</span>
+      `;
+
+      checklistEl.appendChild(li);
+    });
+  }
+
+  // ============================================================================
+  // COACHING TIP
+  // ============================================================================
+
+  function updateCoachingTip(node, stats, scenario) {
+    const coachingTip = document.getElementById('coaching-tip');
+    if (!coachingTip || !scenario.tips || !node.phase) return;
+
+    const phaseTips = scenario.tips[node.phase];
+    if (!phaseTips) {
+      coachingTip.textContent = 'Stay focused and listen carefully.';
+      return;
+    }
+
+    // Check for specific low stat tips
+    if (stats.rapport < 50 && phaseTips.lowRapport) {
+      coachingTip.textContent = phaseTips.lowRapport;
+    } else if (stats.trust < 50 && phaseTips.lowTrust) {
+      coachingTip.textContent = phaseTips.lowTrust;
+    } else if (stats.confidence < 50 && phaseTips.lowConfidence) {
+      coachingTip.textContent = phaseTips.lowConfidence;
+    } else if (stats.inspiration < 50 && phaseTips.lowInspiration) {
+      coachingTip.textContent = phaseTips.lowInspiration;
+    } else {
+      coachingTip.textContent = phaseTips.default || 'Stay focused and listen carefully.';
+    }
+  }
+
+  // ============================================================================
+  // MOOD DISPLAY
+  // ============================================================================
+
+  function updateMood(mood) {
+    const moodEl = document.getElementById('npc-mood');
+    if (!moodEl) return;
+
+    const moodMap = {
+      curious: '😊 Curious',
+      friendly: '😄 Friendly',
+      warm: '🥰 Warm',
+      engaged: '👀 Engaged',
+      moved: '🥺 Moved',
+      skeptical: '🤨 Skeptical',
+      hesitant: '😟 Hesitant',
+      grateful: '🙏 Grateful',
+      happy: '😊 Happy',
+      neutral: '😐 Neutral',
+      cautious: '🤔 Cautious',
+      emotional: '🥺 Emotional',
+      worried: '😟 Worried',
+      defensive: '😤 Guarded',
+      relieved: '😌 Relieved',
+      gentle: '🤗 Gentle'
+    };
+
+    moodEl.innerHTML = moodMap[mood] || '😐 Neutral';
+  }
+
+  // ============================================================================
+  // PROGRESS DISPLAY
+  // ============================================================================
+
+  function updateProgress(turn, total) {
+    const progressFill = document.getElementById('progress-fill');
+    const turnCounter = document.getElementById('turn-counter');
+
+    if (progressFill) {
+      const percentage = (turn / total) * 100;
+      progressFill.style.width = `${percentage}%`;
+    }
+
+    if (turnCounter) {
+      turnCounter.textContent = `Turn ${turn}`;
+    }
+  }
+
+  // ============================================================================
+  // STATS DISPLAY
+  // ============================================================================
+
+  function updateStatsDisplay() {
+    // Update stat bars in sidebar (if they exist)
+    for (const [stat, value] of Object.entries(GameState.stats)) {
+      const fillEl = document.getElementById(`stat-${stat}-fill`);
+      if (fillEl) {
+        fillEl.style.width = `${value}%`;
+      }
+
+      const valueEl = document.getElementById(`stat-${stat}-value`);
+      if (valueEl) {
+        valueEl.textContent = Math.round(value);
+      }
+    }
+  }
+
+  // ============================================================================
+  // RESULTS SCREEN
+  // ============================================================================
+
+  function showResults(outcome, endText) {
+    const scenario = window.SCENARIOS[GameState.currentScenario];
+    if (!scenario) return;
+
+    showScreen('screen-results');
+
+    const resultsContainer = document.getElementById('results-container');
+    if (!resultsContainer) return;
+
+    resultsContainer.innerHTML = '';
+
+    // 1. Outcome banner
+    const outcomeBanner = document.createElement('div');
+    outcomeBanner.className = `outcome-banner ${outcome || 'neutral'}`;
+    const outcomeTitle = outcome === 'success' ? '🎉 Conversation Complete!' : outcome === 'partial' ? '👍 Good Effort!' : '💭 Room to Grow';
+    outcomeBanner.innerHTML = `<h2>${outcomeTitle}</h2><p>${endText || ''}</p>`;
+    resultsContainer.appendChild(outcomeBanner);
+
+    // 2. Star rating
+    const starRating = GameState.getStarRating();
+    const starSection = document.createElement('div');
+    starSection.className = 'stars-display';
+
+    let starsHTML = '';
+    for (let i = 0; i < 3; i++) {
+      starsHTML += i < starRating ? '⭐' : '☆';
+    }
+    starSection.innerHTML = `<div class="stars">${starsHTML}</div>`;
+    resultsContainer.appendChild(starSection);
+
+    // 3. Stats grid
+    const statsSection = document.createElement('div');
+    statsSection.className = 'results-section';
+    statsSection.innerHTML = '<h3>Your Performance</h3>';
+
+    const statsGrid = document.createElement('div');
+    statsGrid.className = 'stats-grid';
+
+    for (const [stat, value] of Object.entries(GameState.stats)) {
+      const statDiv = document.createElement('div');
+      statDiv.className = 'stat-item';
+
+      const label = stat.charAt(0).toUpperCase() + stat.slice(1);
+      statDiv.innerHTML = `
+        <div class="stat-label">${label}</div>
+        <div class="stat-bar">
+          <div class="stat-fill" data-stat="${stat}" style="width: 0%"></div>
+        </div>
+        <div class="stat-value">${Math.round(value)}</div>
+      `;
+
+      statsGrid.appendChild(statDiv);
+    }
+
+    statsSection.appendChild(statsGrid);
+    resultsContainer.appendChild(statsSection);
+
+    // Animate stat bars after a short delay
+    setTimeout(() => {
+      for (const [stat, value] of Object.entries(GameState.stats)) {
+        const fillEl = statsGrid.querySelector(`[data-stat="${stat}"]`);
+        if (fillEl) {
+          fillEl.style.width = `${value}%`;
+        }
+      }
+    }, 100);
+
+    // 4. Checklist recap
+    const checklistSection = document.createElement('div');
+    checklistSection.className = 'results-section';
+    checklistSection.innerHTML = '<h3>Key Actions</h3>';
+
+    const checklistRecap = document.createElement('ul');
+    checklistRecap.className = 'checklist-recap';
+
+    scenario.checklist.forEach(item => {
+      const li = document.createElement('li');
+      const isCompleted = GameState.completedChecklist.has(item.id);
+      li.innerHTML = `
+        <span class="check-icon">${isCompleted ? '✅' : '❌'}</span>
+        <span>${item.label}</span>
+      `;
+      checklistRecap.appendChild(li);
+    });
+
+    checklistSection.appendChild(checklistRecap);
+    resultsContainer.appendChild(checklistSection);
+
+    // 5. Feedback
+    const feedback = generateFeedback(GameState, scenario);
+
+    const feedbackSection = document.createElement('div');
+    feedbackSection.className = 'results-section feedback-section';
+
+    if (feedback.strengths.length > 0) {
+      const strengthsDiv = document.createElement('div');
+      strengthsDiv.className = 'feedback-strengths';
+      strengthsDiv.innerHTML = '<h4>💪 What You Did Well</h4>';
+
+      const strengthsList = document.createElement('ul');
+      feedback.strengths.forEach(strength => {
+        const li = document.createElement('li');
+        li.textContent = strength;
+        strengthsList.appendChild(li);
+      });
+
+      strengthsDiv.appendChild(strengthsList);
+      feedbackSection.appendChild(strengthsDiv);
+    }
+
+    if (feedback.improvements.length > 0) {
+      const improvementsDiv = document.createElement('div');
+      improvementsDiv.className = 'feedback-improvements';
+      improvementsDiv.innerHTML = '<h4>📈 Areas to Improve</h4>';
+
+      const improvementsList = document.createElement('ul');
+      feedback.improvements.forEach(improvement => {
+        const li = document.createElement('li');
+        li.textContent = improvement;
+        improvementsList.appendChild(li);
+      });
+
+      improvementsDiv.appendChild(improvementsList);
+      feedbackSection.appendChild(improvementsDiv);
+    }
+
+    resultsContainer.appendChild(feedbackSection);
+
+    // 6. Action buttons
+    const actionButtons = document.createElement('div');
+    actionButtons.className = 'results-actions';
+    actionButtons.innerHTML = `
+      <button class="btn btn-secondary" id="btn-try-again">Try Again</button>
+      <button class="btn btn-primary" id="btn-back-to-menu">Back to Menu</button>
+    `;
+
+    resultsContainer.appendChild(actionButtons);
+
+    // Add event listeners to buttons
+    document.getElementById('btn-try-again').addEventListener('click', () => {
+      launchConversation(GameState.currentScenario);
+    });
+
+    document.getElementById('btn-back-to-menu').addEventListener('click', () => {
+      showScreen('screen-menu');
+    });
+  }
+
+  // ============================================================================
+  // FEEDBACK GENERATION
+  // ============================================================================
+
+  function generateFeedback(state, scenario) {
+    const strengths = [];
+    const improvements = [];
+
+    // Stat-based feedback
+    const statFeedback = {
+      rapport: {
+        strength: "You built excellent rapport and made a genuine personal connection.",
+        improvement: "Spend more time building personal connection before discussing the charity. Ask questions and listen."
+      },
+      inspiration: {
+        strength: "You told a compelling story that really moved them.",
+        improvement: "Use more emotive storytelling — combine a personal rescue story with concrete facts."
+      },
+      confidence: {
+        strength: "Your ask was clear, specific, and confident.",
+        improvement: "Make your ask more specific and confident. State the exact amount and what it achieves."
+      },
+      trust: {
+        strength: "You established strong credibility and trust.",
+        improvement: "Build trust by sharing evidence of impact and being transparent about how donations are used."
+      }
+    };
+
+    for (const [stat, value] of Object.entries(state.stats)) {
+      if (value >= 65) {
+        strengths.push(statFeedback[stat].strength);
+      } else if (value < 50) {
+        improvements.push(statFeedback[stat].improvement);
+      }
+    }
+
+    // Checklist-based feedback
+    const checklistFeedback = {
+      greeting: "Start with a warmer, more personal greeting.",
+      rapport: "Take time to build rapport before moving to business.",
+      thanks: "Take time to build rapport before moving to business.",
+      earlyyes: "Get the person saying 'yes' to smaller questions first.",
+      motivation: "Get the person saying 'yes' to smaller questions first.",
+      story: "Share a compelling story or impact evidence before making the ask.",
+      evidence: "Share a compelling story or impact evidence before making the ask.",
+      ask: "You need to actually make the ask! Be specific about what you're requesting.",
+      objection: "When concerns are raised, acknowledge them fully before offering solutions.",
+      concerns: "When concerns are raised, acknowledge them fully before offering solutions.",
+      close: "Close warmly — confirm next steps and thank them.",
+      commitment: "Close warmly — confirm next steps and thank them.",
+      nextstep: "Close warmly — confirm next steps and thank them.",
+      values: "Connect the conversation to their personal values and motivations.",
+      longevity: "Emphasise the charity's long-term plans and stability.",
+      vision: "Align your charity's mission with their personal vision.",
+      legacy: "Discuss the legacy opportunity clearly and sensitively."
+    };
+
+    if (scenario.checklist) {
+      const missedItems = scenario.checklist.filter(item => !state.completedChecklist.has(item.id));
+
+      // Add unique improvement suggestions for missed items
+      const addedSuggestions = new Set();
+      missedItems.forEach(item => {
+        const suggestion = checklistFeedback[item.id];
+        if (suggestion && !addedSuggestions.has(suggestion)) {
+          improvements.push(suggestion);
+          addedSuggestions.add(suggestion);
+        }
+      });
+    }
+
+    // Scenario-specific tip
+    const scenarioTips = {
+      f2f: "Remember: get them talking, get them saying yes, then make a confident ask.",
+      major_donor: "Major donors want to be partners, not targets. Facilitate their vision.",
+      legacy: "Legacy conversations are about honouring someone's life values. Never rush."
+    };
+
+    if (scenarioTips[state.currentScenario]) {
+      improvements.push(scenarioTips[state.currentScenario]);
+    }
+
+    return { strengths, improvements };
+  }
+
+  // ============================================================================
+  // EVENT LISTENERS
+  // ============================================================================
+
+  function initializeEventListeners() {
+    // Back button — show styled confirm modal instead of browser confirm()
+    const btnBack = document.getElementById('btn-back');
+    if (btnBack) {
+      btnBack.addEventListener('click', () => {
+        const confirmModal = document.getElementById('confirm-modal');
+        if (confirmModal) {
+          confirmModal.style.display = 'flex';
+        }
+      });
+    }
+
+    // Confirm modal — OK button
+    const confirmOk = document.getElementById('confirm-ok');
+    if (confirmOk) {
+      confirmOk.addEventListener('click', () => {
+        const confirmModal = document.getElementById('confirm-modal');
+        if (confirmModal) confirmModal.style.display = 'none';
+        showScreen('screen-menu');
+      });
+    }
+
+    // Confirm modal — Cancel button
+    const confirmCancel = document.getElementById('confirm-cancel');
+    if (confirmCancel) {
+      confirmCancel.addEventListener('click', () => {
+        const confirmModal = document.getElementById('confirm-modal');
+        if (confirmModal) confirmModal.style.display = 'none';
+      });
+    }
+
+    // Briefing modal — Begin Conversation button
+    const briefingStart = document.getElementById('briefing-start');
+    if (briefingStart) {
+      briefingStart.addEventListener('click', () => {
+        const briefingModal = document.getElementById('briefing-modal');
+        if (briefingModal) briefingModal.style.display = 'none';
+        if (GameState._pendingScenario) {
+          launchConversation(GameState._pendingScenario);
+          GameState._pendingScenario = null;
+        }
+      });
+    }
+
+    // Close modals on overlay click
+    document.querySelectorAll('.modal-overlay').forEach(overlay => {
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) {
+          overlay.style.display = 'none';
+        }
+      });
+    });
+  }
+
+  // ============================================================================
+  // INITIALIZATION
+  // ============================================================================
+
+  document.addEventListener('DOMContentLoaded', () => {
+    renderMenu();
+    initializeEventListeners();
+    showScreen('screen-menu');
+  });
+
+})();
+</script>
+</body>
+</html>
